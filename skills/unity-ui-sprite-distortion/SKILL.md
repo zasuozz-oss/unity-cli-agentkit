@@ -87,6 +87,10 @@ Rules:
 under `ROOT` plus the scenes already open (it never opens a scene — for others,
 ask, or open them additive and close them after). In Play
 mode it also sees runtime sizes, so set bars to a tiny progress first.
+`MINIFY-NO-MIP` is measured only in the open scenes, on real screen pixels —
+`Image` and Spine `SkeletonGraphic` (atlas pages, read by reflection, so the
+file still compiles without spine-unity). A prefab-only run never measures it:
+run it in Play, with the Game view at the smallest display size of every target.
 
 | Flag | Means | Fix |
 |---|---|---|
@@ -97,6 +101,8 @@ mode it also sees runtime sizes, so set bars to a tiny progress first.
 | `FILLED-STRETCH xN` | `Filled` image off its sprite's aspect | right-shaped sprite or `preserveAspect`; for bars see §3 |
 | `SCALE (x,y,z)` | non-uniform localScale | reset to uniform; animate size, not scale |
 | `SHRUNK src WxH` | texture imported below source size | raise `maxTextureSize` |
+| `MINIFY-NO-MIP N px/texel` | drawn at < 0.5 screen px per texel from a texture without mipmaps: texels dropped, blurry or shimmering when small. Spine rigs report the atlas page and the 10th-percentile density | enable mipmaps on the texture / atlas page, or ship a source sized for its display |
+| `SPINE-UNREAD` | a `SkeletonGraphic` whose mesh could not be read (not built yet) | re-run in Play |
 | `CANVAS` | not a fault — the scaler settings, for context | — |
 | `UNRESOLVED n` | n images had no resolved size (a fitter/layout group never ran in the prefab asset, or a list item that only exists at runtime) and were **not checked** | open that screen in Play — every tab/state, list scrolled so items spawn — and run again |
 

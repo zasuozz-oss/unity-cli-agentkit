@@ -3,10 +3,60 @@
 // Scans prefabs under ROOT plus the scenes already open (never opens a scene).
 // In Play mode it also sees runtime sizes — set fill bars to a tiny progress first.
 // CANVAS lines are context (scaler settings), not faults; any other line is a finding.
+// MINIFY-NO-MIP needs real screen sizes, so it is measured only in the open scenes (Image and
+// Spine SkeletonGraphic): run it in Play, with the Game view at the smallest target display size.
 const string ROOT = "Assets";   // narrow to the UI folder you touched
 var sb = new System.Text.StringBuilder();
 int unresolved = 0; var unresolvedSample = new System.Collections.Generic.List<string>();
 string PathOf(Transform t) { var s = t.name; while (t.parent != null) { t = t.parent; s = t.name + "/" + s; } return s; }
+Vector2 ToScreen(Canvas cv, Vector3 w) { return RectTransformUtility.WorldToScreenPoint(cv.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv.worldCamera, w); }
+float Cross(Vector2 a, Vector2 b) { return a.x * b.y - a.y * b.x; }
+// Below 0.5 screen px per texel a texture without mipmaps drops texels: blurry/shimmering when drawn small.
+void MeshMinify(string where, Transform t, Canvas cv, Mesh mesh, Texture tex, string label)
+{
+    if (mesh == null || tex == null || tex.mipmapCount > 1) return;
+    var v = mesh.vertices; var uv = mesh.uv; var col = mesh.colors32; var tri = mesh.triangles;
+    if (uv.Length != v.Length) return;
+    var s = new Vector2[v.Length]; for (int i = 0; i < v.Length; i++) s[i] = ToScreen(cv, t.TransformPoint(v[i]));
+    var size = new Vector2(tex.width, tex.height); var dens = new System.Collections.Generic.List<float>();
+    for (int i = 0; i + 2 < tri.Length; i += 3)
+    {
+        int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+        if (col.Length == v.Length && col[a].a < 13 && col[b].a < 13 && col[c].a < 13) continue;   // hidden slot
+        float tx = Mathf.Abs(Cross(Vector2.Scale(uv[b] - uv[a], size), Vector2.Scale(uv[c] - uv[a], size)));
+        if (tx < 32f) continue;   // < 16 texel² triangle: too small to measure
+        // Area ratio, so rotated atlas regions read right (a per-axis bbox swaps their width and height).
+        dens.Add(Mathf.Sqrt(Mathf.Abs(Cross(s[b] - s[a], s[c] - s[a])) / tx));
+    }
+    if (dens.Count == 0) return;
+    dens.Sort();
+    // ponytail: judged on the 10th percentile, so one squashed frame (a blink, a scale-to-0 pop) does not flip the gate;
+    // a part under 10 % of the triangles drawn far smaller than the rest can slip — go to the min if that bites.
+    float p10 = dens[dens.Count / 10];
+    if (p10 < 0.5f) sb.AppendLine($"{where} {PathOf(t)} [{label} page {tex.name} {tex.width}x{tex.height} mips={tex.mipmapCount}] MINIFY-NO-MIP {p10:F2} px/texel (min {dens[0]:F2}; enable mipmaps on the page, or a smaller source)");
+}
+void SpineMinify(GameObject root, string where)
+{
+    // Reflection, so this file still compiles in projects without spine-unity.
+    foreach (var g in root.GetComponentsInChildren<UnityEngine.UI.MaskableGraphic>(false))
+    {
+        var ty = g.GetType();
+        if (ty.FullName != "Spine.Unity.SkeletonGraphic" || !g.isActiveAndEnabled || g.canvas == null) continue;
+        try
+        {
+            if ((bool)ty.GetField("allowMultipleCanvasRenderers").GetValue(g))
+            {
+                var crs = (System.Collections.Generic.List<CanvasRenderer>)ty.GetField("canvasRenderers").GetValue(g);
+                var ms = ty.GetProperty("MeshesMultipleCanvasRenderers").GetValue(g); var ts = ty.GetProperty("TexturesMultipleCanvasRenderers").GetValue(g);
+                var mi = (System.Array)ms.GetType().GetField("Items").GetValue(ms); var ti = (System.Array)ts.GetType().GetField("Items").GetValue(ts);
+                int n = (int)ms.GetType().GetField("Count").GetValue(ms);
+                for (int i = 0; i < n && i < crs.Count; i++) MeshMinify(where, crs[i].transform, g.canvas, mi.GetValue(i) as Mesh, ti.GetValue(i) as Texture, "SkeletonGraphic");
+            }
+            else MeshMinify(where, g.transform, g.canvas, ty.GetMethod("GetLastMesh").Invoke(g, null) as Mesh, g.mainTexture, "SkeletonGraphic");
+        }
+        catch (System.Exception e) { sb.AppendLine($"{where} {PathOf(g.transform)} SPINE-UNREAD {e.GetBaseException().Message} (mesh not built yet: run in Play)"); }
+    }
+}
 string Driver(RectTransform rt)
 {
     // A layout group or fitter that sets this rect's size is where a stretch really comes from.
@@ -49,8 +99,9 @@ bool CapsHaveShape(Sprite sp, bool capsX)
     capShape[sp] = has;
     return has;
 }
-void Check(GameObject root, string where)
+void Check(GameObject root, string where, bool live)
 {
+    if (live) SpineMinify(root, where);
     foreach (var rt in root.GetComponentsInChildren<RectTransform>(true))
     {
         var cs = rt.GetComponent<UnityEngine.UI.CanvasScaler>();
@@ -95,24 +146,31 @@ void Check(GameObject root, string where)
             if (sp.border == Vector4.zero && img.type == UnityEngine.UI.Image.Type.Sliced && offShape) issue = $" SLICED-NO-BORDER x{d:F2} (stretches like Simple)";
         }
         if (img.type == UnityEngine.UI.Image.Type.Filled && !img.preserveAspect && offShape) issue = $" FILLED-STRETCH x{d:F2} (Filled draws like Simple: sprite stretched to the full rect)";
+        if (live && img.isActiveAndEnabled && img.canvas != null && sp.texture != null && sp.texture.mipmapCount <= 1
+            && (img.type == UnityEngine.UI.Image.Type.Simple || img.type == UnityEngine.UI.Image.Type.Filled))
+        {
+            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            float dens = Mathf.Min(Vector2.Distance(ToScreen(img.canvas, c[0]), ToScreen(img.canvas, c[3])) / ss.x, Vector2.Distance(ToScreen(img.canvas, c[0]), ToScreen(img.canvas, c[1])) / ss.y);
+            if (dens < 0.5f) issue += $" MINIFY-NO-MIP {dens:F2} px/texel (enable mipmaps, or a smaller source)";
+        }
         if (issue != "" || shrunk != "") sb.AppendLine($"{where} {PathOf(rt)} [{sp.name} {ss.x}x{ss.y} -> {r.x:F0}x{r.y:F0} {img.type}]{issue}{shrunk}");
     }
 }
 foreach (var g in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { ROOT }))
 {
     var p = UnityEditor.AssetDatabase.GUIDToAssetPath(g);
-    Check(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(p), System.IO.Path.GetFileNameWithoutExtension(p));
+    Check(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(p), System.IO.Path.GetFileNameWithoutExtension(p), false);
 }
 for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
 {
     var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-    if (scene.isLoaded) foreach (var go in scene.GetRootGameObjects()) Check(go, scene.name);
+    if (scene.isLoaded) foreach (var go in scene.GetRootGameObjects()) Check(go, scene.name, true);
 }
 if (Application.isPlaying)
 {
     // Popups and runtime UI often live in DontDestroyOnLoad, which sceneCount does not list.
     var probe = new GameObject("__ddol_probe"); UnityEngine.Object.DontDestroyOnLoad(probe);
-    foreach (var go in probe.scene.GetRootGameObjects()) if (go != probe) Check(go, "DontDestroyOnLoad");
+    foreach (var go in probe.scene.GetRootGameObjects()) if (go != probe) Check(go, "DontDestroyOnLoad", true);
     UnityEngine.Object.DestroyImmediate(probe);
 }
 if (unresolved > 0)
