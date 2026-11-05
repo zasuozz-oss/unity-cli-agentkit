@@ -66,6 +66,34 @@ an empty skybox because Play started in the scene the test run left behind.
    question, and look once per fix, not once per attempt. Prefer a text check
    (`utk-exec-query` rects, the audit scripts) over eyeballing.
 
+## 3b. Tune loop: look is tuned inside ONE running Play
+
+Position, size, timing, an animation moment: anything judged by eye or by a
+runtime number. Never one "edit C# → compile → Play → reach the state → shot"
+round per try (measured 2026-11-06: 66–120 s a round, ~35 rounds for one
+animation). Real studios tune live: the values are data, the game keeps
+running, a debug jump reaches the state.
+
+1. **Tunables are data.** The numbers live in a ScriptableObject / JSON read
+   at runtime, not in C# literals. A literal in the way: move it to data first
+   (one compile), then tune.
+2. **One state-jump script** (`Tools/goto_state.cs` or the project's name for
+   it) puts a running Play into a named state; animations are set to an exact
+   time, never waited for in real time. Gate scripts call the same file.
+3. Take the Editor lock, `utk set_autotick --enable true`, `utk editor play`,
+   then `utk exec 'UnityEngine.Application.runInBackground = true; return 1;'`
+   (after Play started; without it an unfocused Editor stays on frame 1 and
+   every shot is a blank ~3 KB PNG). Jump to the state.
+4. Loop: `utk exec` sets the tunable and returns the rect/bounds it moved →
+   only when the number looks right, `utk screenshot --max 512`, cropped to the
+   changed area (`sips -c H W --cropOffset Y X`). Measured: 0.5–0.8 s a round.
+5. Write the final values into the asset/JSON file (a Play-mode change to a
+   scene object is lost on Stop), stop Play, autotick off, release the lock.
+   One compile, then the full verify once.
+
+Leave the loop only for a real code change: batch every pending edit, one
+compile, re-enter.
+
 To reproduce resize/orientation bugs: enter Play at one size (e.g. landscape
 1920×1080), then change the size while playing and read the layout values
 back (`utk-exec-query`) before and after.
