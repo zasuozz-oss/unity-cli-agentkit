@@ -117,6 +117,22 @@ three correction rounds when the agent kept resizing the frame instead.
   9:20 shipped a P1 clipping bug at 9:22/9:23.
 - Compare side by side with the Figma frame and with the existing popup you
   reused — same chrome, same margins.
+- **One Figma frame per state, one comparison per frame.** A screen with tabs or
+  modes (Weekly / All-time, sub-tabs, empty, popup open) usually has a frame for
+  each; list them (`figma-cli list_nodes` on the section) and compare every one.
+  Checking only the first state shipped an All-time board with the Weekly-only
+  "my rank" bar.
+- **Pixel-sample, don't eyeball.** Same resolution (720×1600 for a 360×800
+  frame), sample margins, gaps between cards, card edges (shadow falloff) and
+  the area just around each background seam; print hex for both. White-on-near-white
+  (`#FFFFFF` vs `#F4F4F4`) and a 15% drop shadow are invisible in a downscaled
+  screenshot and were missed that way.
+- **Re-run the gate after every later change to the screen**, not only after
+  the first build — a "make it scroll", "move the header into the list" or
+  server-wiring commit moves backgrounds. Moving a podium into a scroll view
+  dragged the list's grey background up beside it and hid its rounded cap; it
+  shipped because only the scrolling was checked. Run the distortion audit
+  (`unity-ui-sprite-distortion`) in Play on that screen too.
 
 ## Rules
 

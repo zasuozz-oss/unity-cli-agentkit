@@ -168,6 +168,19 @@ figma-cli save_screenshots --params '{"items":[
   `Image` draws its border at sprite-pixel size, so a 3× export draws its
   corners 3× too big on a 1:1 canvas. Set `Image.pixelsPerUnitMultiplier =
   exportScale / canvasScale` (canvas units per design unit).
+- **One shared pill/card sprite for many sizes → a multiplier per size.** Swapping
+  Figma renders for a single tinted 9-slice (`pill_white` 64×64, border 32) is
+  fine, but its caps are 64 canvas units tall at multiplier 1; any box shorter
+  than that squashes them. Set `pixelsPerUnitMultiplier = capPx×2 / boxHeight`
+  (64/56, 64/40 …) on **each** Image — including the ones inside layout groups
+  and list-item prefabs — and run the distortion audit in Play.
+- **Effects live on the parent too.** A card's `DROP_SHADOW` is often on the
+  `INSTANCE`/frame around the rectangle, not on the rectangle you export or
+  replace with a clean 9-slice. Before substituting, read `effects` on the node
+  **and its parents up to the frame**; carry a shadow over as its own sliced
+  sprite (blur → σ = radius/2, × exportScale) on an `Image` behind the card.
+- **An `IMAGE` fill keeps its picture's aspect** (`scaleMode` FILL/FIT); the node box
+  may not. Import such an icon as `Simple` + `preserveAspect`, never stretched to the box.
 - **A pill has a zero border on its short axis.** Size that axis from the
   sprite's native pixel size × `canvasScale / exportScale`, not from the
   bled render bounds, or the rounded ends squash.
