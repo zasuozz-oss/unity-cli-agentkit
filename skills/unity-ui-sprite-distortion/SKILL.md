@@ -92,6 +92,12 @@ mode it also sees runtime sizes, so set bars to a tiny progress first.
 | `SCALE (x,y,z)` | non-uniform localScale | reset to uniform; animate size, not scale |
 | `SHRUNK src WxH` | texture imported below source size | raise `maxTextureSize` |
 | `CANVAS` | not a fault — the scaler settings, for context | — |
+| `UNRESOLVED n` | n images had no resolved size (a fitter/layout group never ran in the prefab asset, or a list item that only exists at runtime) and were **not checked** | open that screen in Play — every tab/state, list scrolled so items spawn — and run again |
+
+`UNRESOLVED` is not "clean". Content-sized pills (`HorizontalLayoutGroup` +
+`ContentSizeFitter`) and recycled list rows are exactly where a 64px-cap pill
+sprite squashed into a 40–56px box hides; the prefab-only run checks only the
+axis it can see. In Play the audit also scans `DontDestroyOnLoad`.
 
 Judge each hit: `STRETCH` on a flat-colour background meant to fill the
 screen is expected; on anything with rounded ends, an outline or a drawn
@@ -105,6 +111,9 @@ project, not only the screen the user sent.
 
 - ✅ Fix the class: when one image is "méo", run the audit and fix every hit
   of the same cause in the same pass.
+- ✅ A finding is a to-do, not a report line: fix every `SLICE-SQUASH`/`STRETCH`
+  hit before calling the UI done, and re-run until only judged-expected hits
+  (full-screen flat backgrounds) and no `UNRESOLVED` remain.
 - ✅ Verify a bar at progress 0, 0.02, 0.5, 1 with a cropped, zoomed screenshot.
 - ✅ Every progress bar has a test pinning its type, border and minimum width.
 - ❌ **NEVER** stretch a `Simple` icon to "fit" — `preserveAspect` or a new sprite.

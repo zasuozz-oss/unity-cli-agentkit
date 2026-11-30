@@ -5,6 +5,7 @@
 // CANVAS lines are context (scaler settings), not faults; any other line is a finding.
 const string ROOT = "Assets";   // narrow to the UI folder you touched
 var sb = new System.Text.StringBuilder();
+int unresolved = 0; var unresolvedSample = new System.Collections.Generic.List<string>();
 string PathOf(Transform t) { var s = t.name; while (t.parent != null) { t = t.parent; s = t.name + "/" + s; } return s; }
 string Driver(RectTransform rt)
 {
@@ -28,7 +29,18 @@ void Check(GameObject root, string where)
         var img = rt.GetComponent<UnityEngine.UI.Image>();
         if (img == null || img.sprite == null) continue;
         var r = rt.rect.size; var sp = img.sprite; var ss = sp.rect.size;
-        if (r.x <= 0.5f || r.y <= 0.5f) continue;   // size not resolved here (prefab asset outside a canvas, fitter not run yet) — run in Play for those
+        bool sliced = img.type == UnityEngine.UI.Image.Type.Sliced || img.type == UnityEngine.UI.Image.Type.Tiled;
+        var b = sp.border / (img.pixelsPerUnitMultiplier * sp.pixelsPerUnit / 100f);   // canvas units, ref PPU 100
+        bool wOk = r.x > 0.5f, hOk = r.y > 0.5f;
+        if (!wOk || !hOk)
+        {
+            // A fitter/layout group has not run (prefab asset outside a canvas) — typical for content-sized pills.
+            // Check the axis that is known; never skip silently: those are exactly where squashed caps hide.
+            if (sliced && ((hOk && b.y + b.w > r.y + 0.5f) || (wOk && b.x + b.z > r.x + 0.5f)))
+                sb.AppendLine($"{where} {PathOf(rt)} [{sp.name} {ss.x}x{ss.y} -> {r.x:F0}x{r.y:F0} {img.type}] SLICE-SQUASH border {sp.border} ppum {img.pixelsPerUnitMultiplier} (rect narrower than its two caps; other axis unresolved)");
+            else { unresolved++; if (unresolvedSample.Count < 5) unresolvedSample.Add($"{where} {PathOf(rt)}"); }
+            continue;
+        }
         float d = (r.x / r.y) / (ss.x / ss.y);       // rect aspect vs sprite aspect; 1 = same shape
         bool offShape = d > 1.04f || d < 0.96f;
         string shrunk = "", issue = "";
@@ -36,9 +48,8 @@ void Check(GameObject root, string where)
             && ti.spriteImportMode == UnityEditor.SpriteImportMode.Single)
         { ti.GetSourceTextureWidthAndHeight(out int w, out int h); if (w > ss.x + 1 || h > ss.y + 1) shrunk = $" SHRUNK src {w}x{h}"; }
         if (img.type == UnityEngine.UI.Image.Type.Simple && !img.preserveAspect && offShape) issue = $" STRETCH x{d:F2}" + Driver(rt);
-        if (img.type == UnityEngine.UI.Image.Type.Sliced || img.type == UnityEngine.UI.Image.Type.Tiled)
+        if (sliced)
         {
-            var b = sp.border / (img.pixelsPerUnitMultiplier * sp.pixelsPerUnit / 100f);   // canvas units, ref PPU 100
             if (b.x + b.z > r.x + 0.5f || b.y + b.w > r.y + 0.5f) issue = $" SLICE-SQUASH border {sp.border} ppum {img.pixelsPerUnitMultiplier} (rect narrower than its two caps)";
             if (sp.border == Vector4.zero && img.type == UnityEngine.UI.Image.Type.Sliced && offShape) issue = $" SLICED-NO-BORDER x{d:F2} (stretches like Simple)";
         }
@@ -56,4 +67,13 @@ for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
     var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
     if (scene.isLoaded) foreach (var go in scene.GetRootGameObjects()) Check(go, scene.name);
 }
+if (Application.isPlaying)
+{
+    // Popups and runtime UI often live in DontDestroyOnLoad, which sceneCount does not list.
+    var probe = new GameObject("__ddol_probe"); UnityEngine.Object.DontDestroyOnLoad(probe);
+    foreach (var go in probe.scene.GetRootGameObjects()) if (go != probe) Check(go, "DontDestroyOnLoad");
+    UnityEngine.Object.DestroyImmediate(probe);
+}
+if (unresolved > 0)
+    sb.AppendLine($"UNRESOLVED {unresolved} image(s) with no resolved size (layout/fitter not run, e.g. {string.Join("; ", unresolvedSample)}) — NOT checked: open that screen in Play (every tab/state, list items spawned) and run again");
 return sb.Length == 0 ? "clean" : sb.ToString();
