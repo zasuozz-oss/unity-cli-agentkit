@@ -24,6 +24,13 @@ they fail to reach the pipeline server.
 
 Hard rules (full details live in the skills listed below):
 
+- **Test before you answer (MANDATORY):** a task you just built or changed
+  (feature, fix, script, asset edit) is not done until you have run a check
+  on it in this session — offline test, `utk editor refresh` + your own
+  tests, the audit script, or a Play-mode screenshot of the state asked for.
+  Your reply quotes that result (pass/fail lines, the screenshot). If no
+  check could run, say plainly "not tested" and why; never report done on
+  "it compiles" or on reading the code.
 - **On Windows, run `utk` only through bash** (Bash tool / `bash -lc`), never
   PowerShell — it silently corrupts quotes in `utk exec '<csharp>'`. Wrap the
   snippet in single quotes, use double quotes inside the C#. Past a line or two,
