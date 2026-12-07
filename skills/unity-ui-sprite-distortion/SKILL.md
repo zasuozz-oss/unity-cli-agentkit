@@ -37,6 +37,11 @@ one popup and reappeared on the next — the audit found all of them at once.
   `pixelsPerUnitMultiplier` to shrink the caps, or keep the rect larger.
 - Caps taller than the rect (a pill cap drawn at 100 px inside a 79 px chip)
   squash vertically — same rule, other axis.
+- Caps on **one axis only** (border L/R, T/B = 0) scale by `pixelsPerUnitMultiplier`
+  across but by rect ÷ sprite along the other axis. When the two factors differ
+  the round end turns pointed or flat — a 145 px toast with ppum 0.66 drew its
+  caps ×1.52 wide but ×1.06 tall ("quả chanh"), with no squash to flag. Set
+  ppum so both match, or use a sprite with all four borders and ppum = cap ÷ (height/2).
 
 ## 3. Fill / progress bars
 
@@ -88,6 +93,7 @@ mode it also sees runtime sizes, so set bars to a tiny progress first.
 | `STRETCH xN` (+ driver) | `Simple` image N× off its sprite's aspect; the note says what sets the size | §1: `preserveAspect`, 9-slice, or the right sprite; §4 for layout-driven |
 | `SLICED-NO-BORDER` | `Sliced` with a zero border | §2: measure and set the border |
 | `SLICE-SQUASH` | rect narrower/shorter than its two caps | §2/§3: `pixelsPerUnitMultiplier`, or clamp the bar width |
+| `CAP-STRETCH xN` | one-axis caps drawn N× off their shape (pill ends pointed/flat) | §2: the ppum it prints, or a four-border sprite |
 | `FILLED-STRETCH xN` | `Filled` image off its sprite's aspect | right-shaped sprite or `preserveAspect`; for bars see §3 |
 | `SCALE (x,y,z)` | non-uniform localScale | reset to uniform; animate size, not scale |
 | `SHRUNK src WxH` | texture imported below source size | raise `maxTextureSize` |
@@ -111,7 +117,7 @@ project, not only the screen the user sent.
 
 - ✅ Fix the class: when one image is "méo", run the audit and fix every hit
   of the same cause in the same pass.
-- ✅ A finding is a to-do, not a report line: fix every `SLICE-SQUASH`/`STRETCH`
+- ✅ A finding is a to-do, not a report line: fix every `SLICE-SQUASH`/`CAP-STRETCH`/`STRETCH`
   hit before calling the UI done, and re-run until only judged-expected hits
   (full-screen flat backgrounds) and no `UNRESOLVED` remain.
 - ✅ Verify a bar at progress 0, 0.02, 0.5, 1 with a cropped, zoomed screenshot.

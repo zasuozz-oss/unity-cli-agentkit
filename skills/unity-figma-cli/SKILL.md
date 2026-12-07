@@ -284,7 +284,7 @@ rotation, font, color, effects.
 
 Run `unity-ui-sprite-distortion` → `scripts/sprite_distortion_audit.cs` after
 every import or UI build script. It checks prefabs under `ROOT` plus the scenes
-already open, and flags `STRETCH`, `SLICED-NO-BORDER`, `SLICE-SQUASH`,
+already open, and flags `STRETCH`, `SLICED-NO-BORDER`, `SLICE-SQUASH`, `CAP-STRETCH`,
 `FILLED-STRETCH`, non-uniform `SCALE` and `SHRUNK` textures (imported below
 the PNG's size — raise `maxTextureSize`). `CANVAS` lines print the scaler
 settings to check against the choice you pinned. The fix per flag is in that skill.
