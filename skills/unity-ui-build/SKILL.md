@@ -109,7 +109,7 @@ side effects.
 |---|---|---|
 | `TEXT-OFF-CENTER-X/Y` | Rendered glyphs off the centre of the label's box, or of the button it is the only graphic on | recipe "Centred label" |
 | `TEXT-OVERFLOW`, `TEXT-AT-FLOOR` | Copy does not fit, or auto-size has bottomed out | `@unity-popup-layout` |
-| `IMAGE-STRETCH`, `SLICED-NO-BORDER`, `SLICE-SQUASH` | Sprite drawn off its shape | `@unity-ui-sprite-distortion` |
+| `IMAGE-STRETCH`, `SLICED-NO-BORDER`, `SLICE-SQUASH`, `CAP-STRETCH` | Sprite drawn off its shape | `@unity-ui-sprite-distortion` |
 | `SCALE-NONUNIFORM`, `SCALE-SIZING` | Sized with scale (ignore `SCALE-SIZING` on something mid-animation) | §3 |
 | `FIXED-WIDTH` | Container pinned to a width near the canvas width | `@unity-ui-narrow-aspect-fit` |
 | `PAST-SCREEN-EDGE`, `OFF-SCREEN`, `CLIPPED` | Content crosses the canvas edge or is cut by a mask | `@unity-ui-narrow-aspect-fit` |

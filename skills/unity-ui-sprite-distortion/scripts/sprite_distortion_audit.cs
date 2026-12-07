@@ -50,6 +50,16 @@ void Check(GameObject root, string where)
         if (img.type == UnityEngine.UI.Image.Type.Simple && !img.preserveAspect && offShape) issue = $" STRETCH x{d:F2}" + Driver(rt);
         if (sliced)
         {
+            // Caps on one axis only (pill with border L/R, T/B = 0): caps scale by the ppum across, by rect/sprite along.
+            // Both caps >= 4 px: a one-sided border is a gradient/fade band, not a round end.
+            var sb4 = sp.border;
+            bool capsX = sb4.x >= 4 && sb4.z >= 4 && sb4.y + sb4.w == 0, capsY = sb4.y >= 4 && sb4.w >= 4 && sb4.x + sb4.z == 0;
+            if (capsX || capsY)
+            {
+                float k = 100f / (img.pixelsPerUnitMultiplier * sp.pixelsPerUnit);   // canvas units per sprite px
+                float c = capsX ? k / (r.y / ss.y) : k / (r.x / ss.x);
+                if (c > 1.1f || c < 0.9f) issue = $" CAP-STRETCH x{c:F2} border {sp.border} ppum {img.pixelsPerUnitMultiplier} (round ends drawn off their shape; ppum {img.pixelsPerUnitMultiplier * c:F3} fixes it)";
+            }
             if (b.x + b.z > r.x + 0.5f || b.y + b.w > r.y + 0.5f) issue = $" SLICE-SQUASH border {sp.border} ppum {img.pixelsPerUnitMultiplier} (rect narrower than its two caps)";
             if (sp.border == Vector4.zero && img.type == UnityEngine.UI.Image.Type.Sliced && offShape) issue = $" SLICED-NO-BORDER x{d:F2} (stretches like Simple)";
         }

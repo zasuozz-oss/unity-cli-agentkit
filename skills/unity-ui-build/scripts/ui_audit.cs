@@ -145,6 +145,16 @@ foreach (var root in roots)
                     float k = 100f / (img.pixelsPerUnitMultiplier * img.sprite.pixelsPerUnit); // canvas units per sprite px at ref PPU 100
                     if ((b.x + b.z) * k > local.width + 0.5f || (b.y + b.w) * k > local.height + 0.5f)
                         Find("SLICE-SQUASH", rt, $"rect {local.width:0}x{local.height:0} is smaller than its caps (border {b}) — the corners squash; raise pixelsPerUnitMultiplier or enlarge the rect");
+                    // Caps on one axis only (a pill with border L/R, T/B = 0): the cap scales by k across but by
+                    // rect/sprite along the unbordered axis — when those differ the round end turns pointed or flat.
+                    // Both caps >= 4 px: a one-sided border is a gradient/fade band, not a round end.
+                    bool capsX = b.x >= 4 && b.z >= 4 && b.y + b.w == 0, capsY = b.y >= 4 && b.w >= 4 && b.x + b.z == 0;
+                    if (capsX || capsY)
+                    {
+                        float c = capsX ? k / (local.height / ss.y) : k / (local.width / ss.x);
+                        if (c > 1.1f || c < 0.9f)
+                            Find("CAP-STRETCH", rt, $"caps drawn x{c:0.00} off their shape (border {b}, ppum {img.pixelsPerUnitMultiplier}, sprite {ss.x:0}x{ss.y:0} -> {local.width:0}x{local.height:0}) — set pixelsPerUnitMultiplier = {img.pixelsPerUnitMultiplier * c:0.###}, or use a sprite with all four borders");
+                    }
                 }
             }
             if (listElements) sb.AppendLine($"  image {PathOf(rt)} {R(abs)} {img.type}");
