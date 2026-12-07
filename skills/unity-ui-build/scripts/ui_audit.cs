@@ -36,6 +36,37 @@ Rect GlyphsInSpace(TMPro.TMP_Text t, Transform space)
 }
 string R(Rect r) => $"{r.width:0}x{r.height:0} @({r.center.x:0},{r.center.y:0})";
 bool Overlaps(Rect a, Rect b) => a.xMin < b.xMax - 1f && b.xMin < a.xMax - 1f && a.yMin < b.yMax - 1f && b.yMin < a.yMax - 1f;
+// A one-axis cap only distorts when its pixels change along both axes (a round end). A fade band
+// (soft line, gradient) is constant along one of them, so stretching it changes nothing.
+var capShape = new System.Collections.Generic.Dictionary<Sprite, bool>();
+bool CapsHaveShape(Sprite sp, bool capsX)
+{
+    if (capShape.TryGetValue(sp, out var has)) return has;
+    has = true;
+    var path = UnityEditor.AssetDatabase.GetAssetPath(sp);
+    var tex = new Texture2D(2, 2);
+    if (path.EndsWith(".png", System.StringComparison.OrdinalIgnoreCase) && tex.LoadImage(System.IO.File.ReadAllBytes(path)))
+    {
+        float f = (float)tex.width / sp.texture.width;
+        int x0 = (int)(sp.rect.x * f), y0 = (int)(sp.rect.y * f), w = (int)(sp.rect.width * f), h = (int)(sp.rect.height * f);
+        var bd = sp.border * f;
+        var regions = capsX
+            ? new[] { new RectInt(0, 0, (int)bd.x, h), new RectInt(w - (int)bd.z, 0, (int)bd.z, h) }
+            : new[] { new RectInt(0, 0, w, (int)bd.y), new RectInt(0, h - (int)bd.w, w, (int)bd.w) };
+        float alongX = 0, alongY = 0;
+        Vector4 P(int x, int y) { var c = tex.GetPixel(x0 + x, y0 + y); return new Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a); }
+        float D(Vector4 a, Vector4 b) { var d = a - b; return Mathf.Max(Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y)), Mathf.Max(Mathf.Abs(d.z), Mathf.Abs(d.w))); }
+        foreach (var g in regions)
+        {
+            for (int y = g.yMin; y < g.yMax; y++) { var a = P(g.xMin, y); for (int x = g.xMin + 1; x < g.xMax; x++) alongX = Mathf.Max(alongX, D(a, P(x, y))); }
+            for (int x = g.xMin; x < g.xMax; x++) { var a = P(x, g.yMin); for (int y = g.yMin + 1; y < g.yMax; y++) alongY = Mathf.Max(alongY, D(a, P(x, y))); }
+        }
+        has = alongX > 0.06f && alongY > 0.06f;
+    }
+    UnityEngine.Object.DestroyImmediate(tex);
+    capShape[sp] = has;
+    return has;
+}
 // The box a centred label is meant to be centred in: the button/background it sits on when its own rect is
 // only a text box inside it, else its own rect. "Text not centred on the button" is usually this, not alignment.
 RectTransform CentreBox(TMPro.TMP_Text t)
@@ -149,7 +180,7 @@ foreach (var root in roots)
                     // rect/sprite along the unbordered axis — when those differ the round end turns pointed or flat.
                     // Both caps >= 4 px: a one-sided border is a gradient/fade band, not a round end.
                     bool capsX = b.x >= 4 && b.z >= 4 && b.y + b.w == 0, capsY = b.y >= 4 && b.w >= 4 && b.x + b.z == 0;
-                    if (capsX || capsY)
+                    if ((capsX || capsY) && CapsHaveShape(img.sprite, capsX))
                     {
                         float c = capsX ? k / (local.height / ss.y) : k / (local.width / ss.x);
                         if (c > 1.1f || c < 0.9f)
