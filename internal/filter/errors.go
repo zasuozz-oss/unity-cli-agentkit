@@ -132,7 +132,7 @@ func compileFailure(msg string) (text string, fatal bool, ok bool) {
 			continue
 		}
 		seen[line] = true
-		if IsWarningText(line) {
+		if IsWarningText(line) || strings.Contains(line, ": warning CS") {
 			// eval wraps the snippet in a method and appends its own `return`
 			// tail, so *every* failed compile reports unreachable code one line
 			// past the caller's last one. It is never about the snippet and
@@ -164,6 +164,37 @@ func compileFailure(msg string) (text string, fatal bool, ok bool) {
 		b.WriteString("\n  " + execContract)
 	}
 	return b.String(), len(errs) > 0, true
+}
+
+// WithDiagnostics restores the diagnostics a bare "Compilation Failed" lost.
+// From CLI 1.0 the envelope's error message is that heading alone and the
+// diagnostics sit in the payload, so without them the failure reads as
+// "0 errors" — which compileFailure takes for a warnings-only compile, and the
+// call exits 0. Any other message, or a payload without diagnostics, is
+// returned unchanged.
+func WithDiagnostics(msg string, payload []byte) string {
+	if strings.TrimSpace(msg) != compileHead {
+		return msg
+	}
+	var d struct {
+		Diagnostics []struct {
+			Severity string `json:"severity"`
+			Message  string `json:"message"`
+			Line     int    `json:"line"`
+			Column   int    `json:"column"`
+			ID       string `json:"id"`
+		} `json:"diagnostics"`
+	}
+	if json.Unmarshal(payload, &d) != nil || len(d.Diagnostics) == 0 {
+		return msg
+	}
+	var b strings.Builder
+	b.WriteString(compileHead)
+	for _, g := range d.Diagnostics {
+		b.WriteString("\n  line " + strconv.Itoa(g.Line) + ", col " + strconv.Itoa(g.Column) + ": " +
+			g.Severity + " " + g.ID + ": " + g.Message)
+	}
+	return b.String()
 }
 
 // count renders "1 error" / "3 errors".

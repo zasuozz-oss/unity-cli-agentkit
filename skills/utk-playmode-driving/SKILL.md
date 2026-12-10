@@ -80,7 +80,7 @@ utk exec 'UnityEditor.PlayerSettings.runInBackground = true; UnityEditor.AssetDa
 Each step is one bounded command; stop at the first that explains it.
 
 1. `utk status` — not reachable / pipeline too old (< 0.5 has no autotick by
-   default). Old package → `unity pipeline install --package-version <v>`, then
+   default). Old package → `unity pipeline install --version <v>`, then
    focus the Editor once so it resolves.
 2. `utk editor_status` — compiling / importing / updating? Wait on that state,
    do not retry the command (in-flight requests are dropped on reload).

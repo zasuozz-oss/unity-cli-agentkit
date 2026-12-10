@@ -99,3 +99,15 @@ func TestListGrepInvalidRegexp(t *testing.T) {
 		t.Fatalf("want a literal search, got %.80q", out)
 	}
 }
+
+// CLI 1.0 lists through `unity command`; a grouped pipeline names each tool by
+// its command and parameters carry defaultValue.
+func TestListGroupedListing(t *testing.T) {
+	data := []byte(`{"commands":[{"command":"script eval","name":"eval","group":"script","description":"Evaluate C#","parameters":[{"name":"dry-run","type":"Boolean","description":"Compile only","required":false,"defaultValue":false}]}],"count":1}`)
+	if out := string(List(data)); !strings.Contains(out, "# script\nscript eval — Evaluate C#") {
+		t.Fatalf("listing: %q", out)
+	}
+	if out := string(ListDetail(data, "script eval")); !strings.Contains(out, "--dry-run <Boolean> (default false)") {
+		t.Fatalf("detail: %q", out)
+	}
+}

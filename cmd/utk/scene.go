@@ -29,15 +29,25 @@ func activeSceneIs(path string) bool {
 	if err != nil || !env.Success {
 		return false
 	}
-	var d struct {
-		Scenes []struct {
-			Name     string `json:"name"`
-			Path     string `json:"path"`
-			IsActive bool   `json:"isActive"`
-		} `json:"scenes"`
+	type scene struct {
+		Name     string `json:"name"`
+		Path     string `json:"path"`
+		IsActive bool   `json:"isActive"`
 	}
-	if json.Unmarshal(env.Payload(true), &d) != nil {
-		return false
+	var d struct {
+		Scenes []scene `json:"scenes"`
+	}
+	// Pipeline 1.0 answers with the scenes themselves — an array, or the one
+	// scene alone — instead of {count, scenes}.
+	p := env.Payload(true)
+	if json.Unmarshal(p, &d) != nil || d.Scenes == nil {
+		var one scene
+		if json.Unmarshal(p, &d.Scenes) != nil {
+			if json.Unmarshal(p, &one) != nil {
+				return false
+			}
+			d.Scenes = []scene{one}
+		}
 	}
 	// The tool takes either a project path or a bare scene name, so match on
 	// both spellings of whatever was asked for.

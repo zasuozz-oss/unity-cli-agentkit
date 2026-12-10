@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/zasuo/unity-cli-agentkit/internal/official"
 	"github.com/zasuo/unity-cli-agentkit/internal/schema"
 )
 
@@ -32,7 +33,14 @@ func checkFlags(unityArgs []string, stderr io.Writer) int {
 	if cat == nil {
 		return 0
 	}
-	flag, near := cat.Unknown(unityArgs[1], args)
+	// Check the argv the Editor will actually receive: a grouped pipeline
+	// lists `scene open`, not the open_scene utk was asked for.
+	t := official.Translate(unityArgs)
+	tool, targs := t[1], t[2:]
+	if len(t) > 2 && cat.Has(t[1]+" "+t[2]) {
+		tool, targs = t[1]+" "+t[2], t[3:]
+	}
+	flag, near := cat.Unknown(tool, targs)
 	if flag == "" {
 		return 0
 	}

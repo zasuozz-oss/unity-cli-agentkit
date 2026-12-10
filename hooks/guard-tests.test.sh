@@ -24,6 +24,10 @@ check allow 'UTK_FULL_SUITE="user asked for the full suite" utk run_tests --mode
 check deny  'unity command run_tests --mode editor --json'
 check deny  'unity command --project-path /p run_tests --filter MyGame.Tests'
 check allow 'unity command run_tests --mode editor --filter CatchGameTests'
+check deny  'unity command test run --mode editor --json'
+check deny  'unity command test run --filter-type assembly --filter MyGame.Tests.EditMode'
+check allow 'unity command test run --filter CatchGameTests'
+check allow 'unity command test status'
 check allow 'utk list_tests'
 check allow 'grep run_tests skills/utk-test-runner/SKILL.md'
 [ $fail = 0 ] && echo "guard-tests: ok"

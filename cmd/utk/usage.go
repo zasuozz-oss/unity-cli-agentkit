@@ -101,7 +101,7 @@ func projectRoot(stderr io.Writer) string {
 	if p := localProjectRoot(); p != "" {
 		return p
 	}
-	raw, _ := official.Capture([]string{"pipeline", "list", "--json", "--no-banner"}, stderr)
+	raw, _ := official.Capture([]string{"pipeline", "editors", "--json", "--no-banner"}, stderr)
 	env, perr := official.Parse(raw)
 	if perr != nil || !env.Success {
 		return ""

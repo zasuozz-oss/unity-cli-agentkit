@@ -124,7 +124,7 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 		// The pipeline drops [Explicit] tests even when a filter names them. A
 		// filter naming test methods is the explicit request NUnit means by the
 		// attribute; a class or namespace filter is not (it would start sweeps).
-		if f := findFlag(rest, "--filter"); f != "" && !hasFlag(rest, "--include_explicit") && filterNamesOnlyMethods(f, editorProjectOf(rest)) {
+		if f := findFlag(rest, "--filter"); f != "" && !hasFlag(rest, "--include_explicit") && !hasFlag(rest, "--include-explicit") && filterNamesOnlyMethods(f, editorProjectOf(rest)) {
 			rest = append(rest, "--include_explicit", "true")
 		}
 		if findFlag(rest, "--filter") == "" {
@@ -157,7 +157,8 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 		// knows the aliases, so ask it instead of keeping a second table.
 		detailTool = rest[0]
 		if a, _, _ := mapVerb(detailTool, nil); len(a) >= 2 && a[0] == "command" {
-			detailTool = a[1]
+			// …and under its grouped name on a pipeline that lists `script eval`.
+			detailTool = strings.Join(official.Translate(a[:2])[1:], " ")
 		}
 		rest = nil
 	}
@@ -213,6 +214,10 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 		if root := localProjectRoot(); root != "" {
 			unityArgs = append(unityArgs, "--project-path", root)
 		}
+	}
+
+	if cmd == "screenshot" {
+		unityArgs = nativeShotSize(unityArgs, rest)
 	}
 
 	// The official CLI drops parameters it does not recognise instead of
@@ -293,7 +298,7 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	if cmd == "run_tests" && code == 0 && !hasFlag(rest, "--async_tests") {
 		raw, code = pollTests(raw, execStart, findFlag(unityArgs, "--project-path"), stderr)
 		if env, err := official.Parse(raw); err == nil && env.Success {
-			if name := foreignTest(env.Payload(true), findFlag(rest, "--filter"), findFlag(rest, "--filter_type")); name != "" {
+			if name := foreignTest(env.Payload(true), findFlag(rest, "--filter"), filterType(rest)); name != "" {
 				raw, code = foreignReport(name, stderr)
 			}
 		}
@@ -438,7 +443,7 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 func renderEnvelopeErrors(env *official.Envelope, code int, stderr io.Writer) int {
 	fatal, blocked := false, false
 	for _, e := range env.Errors {
-		text, isFatal := filter.Error(e.Message)
+		text, isFatal := filter.Error(filter.WithDiagnostics(e.Message, env.Payload(true)))
 		if isFatal {
 			fatal = true
 			blocked = blocked || mainThreadTimeout(e.Message)

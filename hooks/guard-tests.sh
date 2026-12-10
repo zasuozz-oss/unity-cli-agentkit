@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash) hook of the unity-cli-agentkit plugin: refuses a
-# `utk run_tests` (or `unity command run_tests`, which skips utk's own
+# `utk run_tests` (or `unity command run_tests` / `test run`, which skip utk's own
 # check) that would run the whole suite (no --filter, an assembly
 # filter, or a `<Game>.Tests` namespace). 1000+ tests hold the shared Editor
 # for minutes and every other agent on it waits. `UTK_FULL_SUITE='user: <what
@@ -13,7 +13,8 @@ reason=""
 # One segment per command, so a filtered run does not cover an unfiltered one.
 for sep in '&&' '||' ';' '|'; do cmd=${cmd//"$sep"/$'\n'}; done
 while IFS= read -r seg; do
-  [[ $seg =~ (^|[/[:space:]])(utk|unity[[:space:]]+command([[:space:]]+[^[:space:]]+)*)[[:space:]]+run_tests($|[[:space:]]) ]] || continue
+  # Pipeline 1.0 renamed run_tests to `test run` and its flags to kebab-case.
+  [[ $seg =~ (^|[/[:space:]])(utk|unity[[:space:]]+command([[:space:]]+[^[:space:]]+)*)[[:space:]]+(run_tests|test[[:space:]]+run)($|[[:space:]]) ]] || continue
   if [[ $seg =~ UTK_FULL_SUITE=(\"([^\"]*)\"|\'([^\']*)\'|([^[:space:]]*)) ]]; then
     hatch=${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}; set -- $hatch
     [ $# -ge 3 ] && continue
@@ -23,7 +24,7 @@ while IFS= read -r seg; do
   [[ $seg =~ --filter[=[:space:]]+[\"\']?([^\"\'[:space:]]+) ]] && filter=${BASH_REMATCH[1]}
   if [ -z "$filter" ]; then
     reason="no --filter: that is the whole suite"
-  elif [[ $seg =~ --filter_type[=[:space:]]+[\"\']?[Aa]ssembly ]]; then
+  elif [[ $seg =~ --filter[_-]type[=[:space:]]+[\"\']?[Aa]ssembly ]]; then
     reason="--filter_type assembly runs the whole test assembly"
   elif [[ $filter =~ \.Tests(\.[A-Za-z]+Mode)?\.?$ ]]; then
     reason="--filter $filter is a namespace and matches every test"

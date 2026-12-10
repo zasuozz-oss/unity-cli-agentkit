@@ -77,9 +77,10 @@ func mapVerb(cmd string, args []string) (unityArgs []string, kind, only string) 
 		}
 		return append([]string{"command", "eval"}, args...), "exec", ""
 	case "list":
-		return []string{"list"}, "list", ""
+		// CLI 1.0 removed `unity list`; `unity command` with no name lists.
+		return []string{"command", "--detail", "full", "--limit", "1000"}, "list", ""
 	case "status":
-		return []string{"pipeline", "list"}, "status", ""
+		return []string{"pipeline", "editors"}, "status", ""
 	case "test":
 		return append([]string{"test"}, args...), "batchtest", ""
 	case "run_tests", "test_status":

@@ -28,8 +28,8 @@ func TestMapVerb(t *testing.T) {
 		// all is the tool's default: no --level at all.
 		{"console", []string{"--type", "all"}, []string{"command", "console"}, "console", ""},
 		{"exec", []string{"return 1;"}, []string{"command", "eval", "return 1;"}, "exec", ""},
-		{"list", nil, []string{"list"}, "list", ""},
-		{"status", nil, []string{"pipeline", "list"}, "status", ""},
+		{"list", nil, []string{"command", "--detail", "full", "--limit", "1000"}, "list", ""},
+		{"status", nil, []string{"pipeline", "editors"}, "status", ""},
 		{"test", []string{"--mode", "PlayMode"}, []string{"test", "--mode", "PlayMode"}, "batchtest", ""},
 		{"editor", []string{"refresh", "--compile"}, []string{"command", "recompile"}, "exec", ""},
 		{"editor", []string{"play"}, []string{"command", "editor_play"}, "exec", ""},

@@ -949,7 +949,7 @@ func TestGateCompilesANewCsFileTheCsprojDoesNotListYet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w("G.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="Assets/A.cs" /></ItemGroup></Project>`)
+	w("G.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="Assets/A.cs" /></ItemGroup></Project>`)
 	w("G.slnx", `<Solution><Project Path="G.csproj" /></Solution>`)
 	w("Assets/A.cs", "class A { int H() => new C().V; }\n") // uses C, which the csproj does not know
 	w("Assets/Mod/G.asmdef", `{"name":"G"}`)
@@ -979,7 +979,7 @@ func TestGateIgnoresADeletedCsFileTheCsprojStillLists(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w("G.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><OutputPath>Temp/bin/Debug/</OutputPath></PropertyGroup><ItemGroup><Compile Include="Assets\A.cs" /><Compile Include="Assets\Gone.cs" /></ItemGroup></Project>`)
+	w("G.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><OutputPath>Temp/bin/Debug/</OutputPath></PropertyGroup><ItemGroup><Compile Include="Assets\A.cs" /><Compile Include="Assets\Gone.cs" /></ItemGroup></Project>`)
 	w("G.slnx", `<Solution><Project Path="G.csproj" /></Solution>`)
 	w("Assets/A.cs", "class A { int F() => 1; }\n") // Assets/Gone.cs is listed by the csproj but not on disk
 	if out, err := exec.Command("git", "-C", p, "init", "-q").CombinedOutput(); err != nil {

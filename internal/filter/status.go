@@ -86,9 +86,9 @@ func Status(data []byte) []byte {
 			// name the version, since it needs one.
 			if d.LatestVersion != "" {
 				version += "→" + d.LatestVersion +
-					" (unity pipeline install --package-version " + d.LatestVersion + ")"
+					" (unity pipeline install --version " + d.LatestVersion + ")"
 			} else {
-				version += " (unity pipeline install --package-version <latest>)"
+				version += " (unity pipeline install --version <latest>)"
 			}
 		}
 		b.WriteString(in.ProjectName +
