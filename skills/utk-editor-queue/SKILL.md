@@ -5,6 +5,8 @@ description: Use when two or more agents share one Unity Editor and you need to 
 
 # Shared Editor queue
 
+**Not for the user's own request.** Something the user asked for in this session (run it, check it on the Editor, screenshot it) is driven by you in the foreground under the lock, step by step — not submitted here and not run in the background. Lock held or Editor already in Play → tell the user. See utk-cli-core "Editor lock & jobs".
+
 One Editor serves one job at a time. The queue (`utk queue`) does not add Editors; it
 removes repeated work: per cycle it runs ONE `dotnet build` gate, ONE `refresh`, ONE
 the `run_tests` runs back to back (the pipeline's --filter is a substring, so they cannot merge), the scene jobs shortest-first, and ONE Play session for every
@@ -23,7 +25,7 @@ screenshot script. You get back only your own results.
 
 Rules:
 - `submit` blocks until your result and exits with its exit code. Run it with the
-  Bash tool's `run_in_background` and keep working.
+  Bash tool's `run_in_background` and keep working (agent-side work only, never a request the user is waiting on).
 - Never `utk editor refresh` / `run_tests` / `editor play` directly while others
   share the Editor — that is the queue's job. Direct `exec` is fine.
 - `GATE_FAILED` = your tree does not build on plain .NET; nobody else was blocked.

@@ -90,7 +90,7 @@ func guardEditorPlay(sub string, args []string, stderr io.Writer) ([]string, int
 	}
 	switch {
 	case sub == "play" && !force && !holdsEditorLock():
-		fmt.Fprintln(stderr, "utk: `editor play` needs the Editor lock: run it inside a queue job (`utk queue submit shot|scene …`), under unity-job.sh, or with UNITY_LOCK_OWNER = the lock holder. `--force` is for the user / manual use only: a Play outside the lock breaks every job queued behind it.")
+		fmt.Fprintln(stderr, "utk: `editor play` needs the Editor lock. The user's own request: take it yourself in the foreground (`unity-lock.sh acquire <owner> 5`, then UNITY_LOCK_OWNER=<owner>); `TIMEOUT held by X` → tell the user, do not queue or wait. Agent-side work: a queue job (`utk queue submit shot|scene …`) or unity-job.sh. `--force` is for the user / manual use only: a Play outside the lock breaks every job queued behind it.")
 		return nil, 3
 	case sub == "stop" && !holdsEditorLock() && editorPlaying(localProjectRoot()) && !playOwned(queueDir()):
 		fmt.Fprintln(stderr, "utk: warning: stopping a Play nobody owns (no lock, no job) and you hold no lock; if it is the user's or another role's session, leave it and tell the producer")

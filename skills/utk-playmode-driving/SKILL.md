@@ -12,7 +12,9 @@ sessions dozens of retries.
 
 Preflight, one line: is the Editor in Play, and is it the user's session? If so, do not stop it or touch their state (see "The Editor may be someone's game in progress").
 
-Shared Editor: put the steps below in a script and `utk queue submit shot --script <f.sh> --scene <path>`; the queue enters Play once for everyone and reloads your scene before your script (`UNITY_IN_PLAY=1` is set: do not play/stop yourself).
+The user asked for it in this session: run the steps below yourself in the foreground, one per tool call, under `unity-lock.sh acquire <owner> 5` + `UNITY_LOCK_OWNER=<owner>`; lock held or Editor already in Play → tell the user, never queue or background it (utk-cli-core "Editor lock & jobs").
+
+Agent-side work on a shared Editor: put the steps below in a script and `utk queue submit shot --script <f.sh> --scene <path>`; the queue enters Play once for everyone and reloads your scene before your script (`UNITY_IN_PLAY=1` is set: do not play/stop yourself).
 
 ## An unfocused Editor barely runs frames
 

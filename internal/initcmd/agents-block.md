@@ -62,7 +62,8 @@ Hard rules (full details live in the skills listed below):
   snippet that loops beats N per-object calls; use at most ONE Unity-touching
   (sub)agent at a time; keep the Unity window focused (a backgrounded editor
   is throttled).
-- **Shared Editor = queue, not lock-and-wait:** compile, tests, scene edits and screenshots go through `utk queue submit` (skill `utk-editor-queue`); prefab edits and queries go direct. `unity-job.sh` jobs carry `--kind` and, for compile/test work, `--gate <repo>`.
+- **The user's own request = you, in the foreground:** what the user asked for in this session (run it, check it on the Editor, screenshot it) is driven step by step by this session under the Editor lock (`unity-lock.sh acquire <owner> 5`, `UNITY_LOCK_OWNER=<owner>`), never through `utk queue submit`, `unity-job.sh`, `run_in_background` or an unattended script. Lock held or Editor already in Play → tell the user who holds it and stop.
+- **Shared Editor = queue, not lock-and-wait** (agent-side work only): compile, tests, scene edits and screenshots go through `utk queue submit` (skill `utk-editor-queue`); prefab edits and queries go direct. `unity-job.sh` jobs carry `--kind` and, for compile/test work, `--gate <repo>`.
 - **Round-trips are the cost, not tool time.** Measured over two weeks of
   sessions: tools ran for 2.7h, the model spent 23h between tool calls (~22s
   each), and a quarter of all tool turns were lone `grep`/`sed`/`cat`/Read
@@ -73,7 +74,7 @@ Hard rules (full details live in the skills listed below):
   `Explore` subagent, not 10 turns; never re-Read a file you just edited
   (Edit fails loudly when it misses); 3+ edits to one file → one Write or one
   patch.
-- **Long runs go to the background, never into a poll loop.** `utk run_tests`
+- **Long runs go to the background, never into a poll loop** (not a request the user is waiting on: that one runs in the foreground; if it cannot finish within the tool's time limit, tell the user). `utk run_tests`
   on a whole assembly, `utk build`, `utk editor refresh` after a large change
   can outlive the Bash tool's default 120s and get backgrounded anyway — so
   start them with `run_in_background: true` and wait for the harness to notify
