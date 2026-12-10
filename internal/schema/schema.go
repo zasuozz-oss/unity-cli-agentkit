@@ -47,15 +47,17 @@ type Catalogue map[string]map[string]bool
 
 // cache is the on-disk form. The binary's size and modification time key the
 // entry: a CLI upgrade replaces the binary and so invalidates the catalogue,
-// which a plain TTL would keep serving until it expired.
+// which a plain TTL would keep serving until it expired. The listing comes from
+// the Editor, so the project's pipeline version keys it too.
 type cache struct {
-	Bin     string              `json:"bin"`
-	Size    int64               `json:"size"`
-	ModTime int64               `json:"modTimeUnixNano"`
-	Tools   map[string][]string `json:"tools"`
+	Bin      string              `json:"bin"`
+	Pipeline string              `json:"pipeline"`
+	Size     int64               `json:"size"`
+	ModTime  int64               `json:"modTimeUnixNano"`
+	Tools    map[string][]string `json:"tools"`
 }
 
-// Load returns the catalogue, rebuilding it from `unity list` when the cache is
+// Load returns the catalogue, rebuilding it from the CLI's listing when the cache is
 // absent or the CLI binary has changed since it was written. It returns nil for
 // every failure — a missing catalogue must never block a command, so callers
 // treat nil as "cannot validate" and carry on.
@@ -68,15 +70,16 @@ func Load(stderr io.Writer) Catalogue {
 	if err != nil {
 		return nil
 	}
-	path, err := cachePath()
+	pipeline := official.PipelineVersion(official.ProjectOf(nil))
+	path, err := cachePath(pipeline)
 	if err != nil {
 		return nil
 	}
-	if c, err := read(path); err == nil && c.Bin == bin &&
+	if c, err := read(path); err == nil && c.Bin == bin && c.Pipeline == pipeline &&
 		c.Size == st.Size() && c.ModTime == st.ModTime().UnixNano() {
 		return toCatalogue(c.Tools)
 	}
-	// Rebuilding costs one `unity list` (~600ms). It happens on the first run
+	// Rebuilding costs one listing (~600ms). It happens on the first run
 	// after install and after every CLI upgrade, so say so rather than letting
 	// an unexplained pause look like a hang.
 	fmt.Fprintln(stderr, "utk: caching the tool schema (first run after a CLI change)…")
@@ -84,9 +87,12 @@ func Load(stderr io.Writer) Catalogue {
 	if tools == nil {
 		return nil
 	}
-	write(path, cache{Bin: bin, Size: st.Size(), ModTime: st.ModTime().UnixNano(), Tools: tools})
+	write(path, cache{Bin: bin, Pipeline: pipeline, Size: st.Size(), ModTime: st.ModTime().UnixNano(), Tools: tools})
 	return toCatalogue(tools)
 }
+
+// Has reports whether the catalogue lists tool.
+func (c Catalogue) Has(tool string) bool { _, ok := c[tool]; return ok }
 
 // Unknown returns the first flag in args that tool does not accept, together
 // with any near matches. It reports nothing when the tool is absent from the
@@ -106,7 +112,11 @@ func (c Catalogue) Unknown(tool string, args []string) (flag string, near []stri
 		if n, _, found := strings.Cut(a, "="); found {
 			name, hasValue = n, true
 		}
-		if !params[strings.TrimPrefix(name, "--")] && !cliFlags[name] {
+		bare := strings.TrimPrefix(name, "--")
+		// Pipeline 0.9 renamed every parameter to kebab-case and utk translates
+		// on the way out, so either spelling names the same parameter.
+		if !params[bare] && !params[strings.ReplaceAll(bare, "_", "-")] &&
+			!params[strings.ReplaceAll(bare, "-", "_")] && !cliFlags[name] {
 			return name, nearNames(params, strings.TrimPrefix(name, "--"))
 		}
 		// A known flag consumes the token after it, so a value that happens to
@@ -130,12 +140,23 @@ func nearNames(params map[string]bool, typo string) []string {
 	return out
 }
 
-func cachePath() (string, error) {
+// cachePath keeps one catalogue per pipeline version, so agents in two
+// projects on different pipelines do not rebuild each other's cache.
+func cachePath(pipeline string) (string, error) {
 	home, err := initcmd.KitHome()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, cacheFile), nil
+	name := cacheFile
+	if pipeline != "" {
+		name = "tools-schema-" + strings.Map(func(r rune) rune {
+			if r == '/' || r == '\\' || r == ':' {
+				return '_'
+			}
+			return r
+		}, pipeline) + ".json"
+	}
+	return filepath.Join(home, name), nil
 }
 
 func read(path string) (cache, error) {
@@ -157,10 +178,17 @@ func write(path string, c cache) {
 	os.WriteFile(path, b, 0o644)
 }
 
-// fetch asks the official CLI for the catalogue. Returns nil on any shape it
-// does not recognise, which keeps a broken listing from poisoning the cache.
+// fetch asks the official CLI for the catalogue — the listing `unity command`
+// prints with no command name (CLI 1.0 removed `unity list`). The listing comes
+// from the Editor, so it is asked of the project utk runs in. Returns nil on
+// any shape it does not recognise, which keeps a broken listing from poisoning
+// the cache.
 func fetch(stderr io.Writer) map[string][]string {
-	raw, code := official.Capture([]string{"list", "--json", "--no-banner"}, stderr)
+	args := []string{"command", "--json", "--no-banner", "--detail", "full", "--limit", "1000"}
+	if p := official.ProjectOf(nil); p != "" {
+		args = append(args, "--project-path", p)
+	}
+	raw, code := official.Capture(args, stderr)
 	if code != 0 {
 		return nil
 	}
@@ -169,23 +197,28 @@ func fetch(stderr io.Writer) map[string][]string {
 		return nil
 	}
 	var d struct {
-		Tools []struct {
+		Commands []struct {
+			Command    string `json:"command"` // grouped name, pipeline 0.9+
 			Name       string `json:"name"`
 			Parameters []struct {
 				Name string `json:"name"`
 			} `json:"parameters"`
-		} `json:"tools"`
+		} `json:"commands"`
 	}
-	if json.Unmarshal(env.Payload(false), &d) != nil || len(d.Tools) == 0 {
+	if json.Unmarshal(env.Payload(false), &d) != nil || len(d.Commands) == 0 {
 		return nil
 	}
-	out := make(map[string][]string, len(d.Tools))
-	for _, t := range d.Tools {
+	out := make(map[string][]string, len(d.Commands))
+	for _, t := range d.Commands {
 		names := make([]string, 0, len(t.Parameters))
 		for _, p := range t.Parameters {
 			names = append(names, p.Name)
 		}
-		out[t.Name] = names
+		key := t.Command
+		if key == "" {
+			key = t.Name
+		}
+		out[key] = names
 	}
 	return out
 }

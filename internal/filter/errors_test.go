@@ -107,3 +107,16 @@ func TestPayloadFailed(t *testing.T) {
 		})
 	}
 }
+
+// CLI 1.0 sends "Compilation Failed" alone and the diagnostics in the payload;
+// read without them the failure became "0 errors", non-fatal, exit 0.
+func TestWithDiagnosticsKeepsTheFailureFatal(t *testing.T) {
+	payload := []byte(`{"diagnostics":[{"severity":"error","message":"The name 'nosuch' does not exist in the current context","line":1,"column":19,"id":"CS0103"},{"severity":"warning","message":"Unreachable code detected","line":2,"column":12,"id":"CS0162"},{"severity":"warning","message":"Some other warning","line":3,"column":1,"id":"CS9999"}]}`)
+	text, fatal := Error(WithDiagnostics("Compilation Failed", payload))
+	if !fatal || !strings.Contains(text, "1 error, 1 warning") || !strings.Contains(text, "CS0103") {
+		t.Fatalf("fatal=%v text=%q", fatal, text)
+	}
+	if got := WithDiagnostics("Runtime Error", payload); got != "Runtime Error" {
+		t.Fatalf("other message rewritten: %q", got)
+	}
+}

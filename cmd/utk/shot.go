@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/zasuo/unity-cli-agentkit/internal/official"
@@ -151,6 +152,9 @@ func shrinkShot(payload []byte, max int, stderr io.Writer) []byte {
 		return payload
 	}
 	path, _ := d["path"].(string)
+	if path == "" {
+		path, _ = d["savedPath"].(string) // capture game_view, pipeline 1.0
+	}
 	w, hOK := toInt(d["width"])
 	h, wOK := toInt(d["height"])
 	if path == "" || !hOK || !wOK || (w <= max && h <= max) {
@@ -243,4 +247,34 @@ func resizePNG(path string, max int) (int, int, error) {
 		return 0, 0, err
 	}
 	return dw, dh, nil
+}
+
+// nativeShotSize asks for the game view's own size. capture game_view, which
+// replaced screenshot on a grouped pipeline, renders 1280x720 unless told
+// otherwise — a portrait game comes back squashed flat — where screenshot
+// captured at the view's size. One eval reads that size; failing it, the
+// call goes out as asked.
+func nativeShotSize(unityArgs, rest []string) []string {
+	if !official.GroupedNames(unityArgs) || hasFlag(rest, "--width") || hasFlag(rest, "--height") ||
+		findFlag(rest, "--view") == "scene" {
+		return unityArgs
+	}
+	args := []string{"command", "eval", `var s = UnityEditor.Handles.GetMainGameViewSize(); return (int)s.x + "x" + (int)s.y;`, "--json", "--no-banner"}
+	if p := findFlag(unityArgs, "--project-path"); p != "" {
+		args = append(args, "--project-path", p)
+	}
+	raw, code := official.Capture(args, io.Discard)
+	env, err := official.Parse(raw)
+	if code != 0 || err != nil || !env.Success {
+		return unityArgs
+	}
+	var size string
+	if json.Unmarshal(env.Payload(true), &size) != nil {
+		return unityArgs
+	}
+	w, h, ok := strings.Cut(size, "x")
+	if !ok || w == "0" || h == "0" {
+		return unityArgs
+	}
+	return append(unityArgs, "--width", w, "--height", h)
 }

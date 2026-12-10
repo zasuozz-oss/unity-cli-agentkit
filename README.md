@@ -22,7 +22,7 @@ Install these **before** `utk init`, in this order.
 |---|---|---|
 | 1 | **Unity Hub** ≥ 3.19.5 | — |
 | 2 | **Unity Editor** 6.0 or later | `unity editors list` |
-| 3 | **Official Unity CLI** (beta) on `PATH` | `unity --version` → `1.0.0-beta.11` |
+| 3 | **Official Unity CLI** ≥ `1.0.0` on `PATH` | `unity --version` → `1.0.0` |
 | 4 | **`com.unity.pipeline`** ≥ `0.6.0-exp.1` in the project | `utk status` |
 | 5 | **Go ≥ 1.26** — only to build `utk` from source | `go version` |
 
@@ -88,7 +88,7 @@ see `upgrade` actually move a project:
 
 ```sh
 unity pipeline list-versions                              # find the Latest row
-unity pipeline install --package-version <that version>
+unity pipeline install --version <that version>
 ```
 
 `0.7.0-exp.1` is supported too. It removed `get_console_logs`, so `utk console`
@@ -99,8 +99,23 @@ also reference `Unity.Pipeline.Attributes` (scripts outside an asmdef need no
 change), and the runtime server no longer ships in a non-development Player
 build unless you define `ENABLE_RUNTIME_PIPELINE`.
 
-`0.8.0-exp.1` (the current `Latest`) is verified with CLI `1.0.0-beta.11`:
-`utk status`, `utk exec`, `utk console` and `utk recompile` all work unchanged.
+`1.0.1` (the current `Latest`) and `0.8.0-exp.1` are both verified with CLI
+`1.0.0`. Pipeline `0.9.0` regrouped every tool under a two-word command
+(`eval` → `script eval`, `open_scene` → `scene open`, `run_tests` → `test run`)
+and renamed every parameter to kebab-case (`--async_tests` → `--async-tests`);
+`1.0` dropped the old names, merged `eval_file` into `script eval --file`, and
+replaced `screenshot` with `capture game_view` / `capture scene_view`. Its
+`--json` answer is the bare result (list results one JSON value per line) and a
+failure is plain text on stderr. `utk` reads the project's pipeline version from
+`Packages/packages-lock.json` and adapts: old tool names and snake_case flags
+keep working on every version, and new names (`utk scene open --path …`) pass
+through as typed. The lookup needs the project: from outside it, pass
+`--project-path`, or a `1.0` Editor answers renamed tools with "No command
+named". `utk list` shows the names the project's Editor actually serves.
+
+CLI `1.0.0` removed `unity list` (`unity command` with no name lists instead)
+and `unity pipeline list` (now `unity pipeline editors`); `unity pipeline
+install` takes `--version`, no longer `--package-version`.
 
 From CLI `1.0.0-beta.10`, a command that needs an OAuth token starts a resident
 auth broker on demand, so a `unity --internal-auth-broker-serve` process can

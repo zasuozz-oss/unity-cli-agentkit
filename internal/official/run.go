@@ -7,13 +7,33 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 )
 
 // execUnity is swappable in tests to avoid needing a real `unity` binary.
+// The real one speaks the project's command dialect (names.go): old tool names
+// are translated for a grouped pipeline, and its bare --json answer is put
+// back into the envelope every caller parses.
 var execUnity = func(args []string, stdout, stderr io.Writer) int {
+	args = translate(args)
+	if len(args) < 2 || args[0] != "command" || !hasArg(args, "--json") {
+		return spawn(args, stdout, stderr)
+	}
+	var o, e bytes.Buffer
+	code := spawn(args, &o, &e)
+	out := wrapBare(args, o.Bytes(), e.String(), code)
+	stdout.Write(out)
+	// A failure folded into the envelope would otherwise print twice.
+	if code == 0 || bytes.Equal(out, o.Bytes()) {
+		stderr.Write(e.Bytes())
+	}
+	return code
+}
+
+func spawn(args []string, stdout, stderr io.Writer) int {
 	bin, err := Bin()
 	if err != nil {
 		fmt.Fprintln(stderr, "utk:", err)
@@ -117,10 +137,13 @@ func CaptureRetry(args []string, stderr io.Writer) ([]byte, int) {
 	out, errText, code := capture(args)
 	// Between the old Editor's exit and the new one's first heartbeat the CLI
 	// knows no Editor for the project at all; mid-restart that too is a window.
+	// CLI 1.0 says the same of an Editor that is only reloading — its process
+	// still listed as running, its server unreachable — so editorRunning, asked
+	// of this project, is what tells a reload from an Editor that is gone.
 	away := func() bool {
-		return reloading(out, errText) || Restarting() && (strings.Contains(errText, noInstance) || bytes.Contains(out, []byte(noInstance)))
+		return reloading(out, errText) || strings.Contains(errText, noInstance) || bytes.Contains(out, []byte(noInstance))
 	}
-	if code == 0 || !away() || !(editorRunning() || Restarting()) {
+	if code == 0 || !away() || !(editorRunning(projectOf(args)) || Restarting()) {
 		io.WriteString(stderr, errText)
 		return out, code
 	}
@@ -157,10 +180,11 @@ func reloading(stdout []byte, stderr string) bool {
 	return false
 }
 
-// editorRunning reports whether any Editor process is up, reachable or not —
-// an unreachable one is exactly the case worth waiting for.
-func editorRunning() bool {
-	raw, code := Capture([]string{"pipeline", "list", "--json", "--no-banner"}, io.Discard)
+// editorRunning reports whether an Editor process is up, reachable or not —
+// an unreachable one is exactly the case worth waiting for. With a project it
+// must be that project's Editor: another project's being up says nothing.
+func editorRunning(project string) bool {
+	raw, code := Capture([]string{"pipeline", "editors", "--json", "--no-banner"}, io.Discard)
 	if code != 0 {
 		return false
 	}
@@ -170,14 +194,15 @@ func editorRunning() bool {
 	}
 	var d struct {
 		Instances []struct {
-			IsRunning bool `json:"isRunning"`
+			IsRunning   bool   `json:"isRunning"`
+			ProjectPath string `json:"projectPath"`
 		} `json:"instances"`
 	}
 	if json.Unmarshal(env.Payload(false), &d) != nil {
 		return false
 	}
 	for _, in := range d.Instances {
-		if in.IsRunning {
+		if in.IsRunning && (project == "" || filepath.Clean(in.ProjectPath) == filepath.Clean(project)) {
 			return true
 		}
 	}

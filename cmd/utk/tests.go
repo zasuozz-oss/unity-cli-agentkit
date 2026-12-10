@@ -164,7 +164,7 @@ func wholeSuite(args []string) string {
 	switch {
 	case filter == "":
 		return "no --filter: that is the whole suite"
-	case strings.EqualFold(findFlag(args, "--filter_type"), "assembly"):
+	case strings.EqualFold(filterType(args), "assembly"):
 		return "--filter_type assembly runs the whole test assembly"
 	}
 	// Each "A;B" part runs on its own, so one namespace part is the whole
@@ -390,3 +390,12 @@ foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies()) {
   }
 }
 return "METHODS:yes";`
+
+// filterType reads --filter_type in either spelling: pipeline 0.9 renamed it
+// --filter-type and utk passes both through.
+func filterType(args []string) string {
+	if v := findFlag(args, "--filter_type"); v != "" {
+		return v
+	}
+	return findFlag(args, "--filter-type")
+}

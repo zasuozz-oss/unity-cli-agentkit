@@ -70,3 +70,19 @@ func TestNilCatalogueRejectsNothing(t *testing.T) {
 		t.Fatalf("nil catalogue rejected %q", got)
 	}
 }
+
+// Pipeline 0.9 renamed parameters to kebab-case; utk translates snake_case on
+// the way out, so both spellings are the same parameter.
+func TestUnknownAcceptsEitherCase(t *testing.T) {
+	c := toCatalogue(map[string][]string{"test run": {"async-tests"}, "run_tests": {"async_tests"}})
+	for _, tool := range []string{"test run", "run_tests"} {
+		for _, f := range []string{"--async_tests", "--async-tests"} {
+			if flag, _ := c.Unknown(tool, []string{f, "true"}); flag != "" {
+				t.Fatalf("%s rejected %s", tool, f)
+			}
+		}
+	}
+	if flag, _ := c.Unknown("test run", []string{"--asyncTests", "true"}); flag != "--asyncTests" {
+		t.Fatalf("typo passed: %q", flag)
+	}
+}

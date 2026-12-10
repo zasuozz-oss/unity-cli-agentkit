@@ -63,7 +63,7 @@ func TestStatusOutdatedPipeline(t *testing.T) {
 		"latestVersion":"0.6.0-exp.1"}`)
 	out := string(Status(data))
 	for _, want := range []string{"OUTDATED", "0.6.0-exp.1",
-		"unity pipeline install --package-version 0.6.0-exp.1"} {
+		"unity pipeline install --version 0.6.0-exp.1"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in %q", want, out)
 		}

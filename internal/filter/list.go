@@ -18,36 +18,67 @@ type listParam struct {
 	Description string `json:"description"`
 	Required    bool   `json:"required"`
 	Default     any    `json:"default"`
+	DefaultV    any    `json:"defaultValue"` // pipeline 0.8+ listing
 }
 
 type listTool struct {
+	Command     string      `json:"command"` // grouped name, pipeline 0.9+
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Group       string      `json:"group"`
+	Tags        []string    `json:"tags"`
 	Parameters  []listParam `json:"parameters"`
 }
 
-type listData struct {
-	Count *int       `json:"count"`
-	Tools []listTool `json:"tools"`
+// id is the name the tool is called by: `scene open` on a grouped pipeline.
+func (t listTool) id() string {
+	if t.Command != "" {
+		return t.Command
+	}
+	return t.Name
 }
 
-// List renders one line per tool from `unity list --json` data. Unexpected
-// input passes through unchanged (loss-safe).
-func List(data []byte) []byte {
+// heading groups the listing: the command group, else the first tag.
+func (t listTool) heading() string {
+	if t.Group != "" || len(t.Tags) == 0 {
+		return t.Group
+	}
+	return t.Tags[0]
+}
+
+type listData struct {
+	Count    *int       `json:"count"`
+	Tools    []listTool `json:"tools"`    // `unity list`, CLI < 1.0
+	Commands []listTool `json:"commands"` // `unity command`, CLI 1.0
+}
+
+func decodeList(data []byte) (listData, bool) {
 	var d listData
 	if err := json.Unmarshal(data, &d); err != nil || d.Count == nil {
+		return d, false
+	}
+	if len(d.Tools) == 0 {
+		d.Tools = d.Commands
+	}
+	return d, true
+}
+
+// List renders one line per tool from the CLI's `unity command --json`
+// listing. Unexpected input passes through unchanged (loss-safe).
+func List(data []byte) []byte {
+	d, ok := decodeList(data)
+	if !ok {
 		return data
 	}
 	var b strings.Builder
 	b.WriteString(strconv.Itoa(*d.Count) + " tools. Detail: utk list <tool>\n")
 	group := ""
 	for _, t := range d.Tools {
-		if t.Group != group {
-			group = t.Group
+		if h := t.heading(); h != group {
+			group = h
 			b.WriteString("# " + group + "\n")
 		}
-		b.WriteString(t.Name + " — " + cutLine(t.Description, descCut) + "\n")
+		b.WriteString(t.id() + " — " + cutLine(t.Description, descCut) + "\n")
 	}
 	return []byte(b.String())
 }
@@ -94,22 +125,26 @@ func Grep(rendered []byte, pat string) []byte {
 // ListDetail renders one tool's full description and parameters. An unknown
 // name lists close matches (substring) instead.
 func ListDetail(data []byte, tool string) []byte {
-	var d listData
-	if err := json.Unmarshal(data, &d); err != nil || d.Count == nil {
+	d, ok := decodeList(data)
+	if !ok {
 		return data
 	}
 	for _, t := range d.Tools {
-		if t.Name != tool {
+		if t.id() != tool {
 			continue
 		}
 		var b strings.Builder
-		b.WriteString(t.Name + " (" + t.Group + ")\n" + t.Description + "\n")
+		b.WriteString(t.id() + " (" + t.heading() + ")\n" + t.Description + "\n")
 		for _, p := range t.Parameters {
 			line := "  --" + p.Name + " <" + p.Type + ">"
 			if p.Required {
 				line += " (required)"
-			} else if p.Default != nil {
-				dv, _ := json.Marshal(p.Default)
+			} else if p.Default != nil || p.DefaultV != nil {
+				dflt := p.Default
+				if dflt == nil {
+					dflt = p.DefaultV
+				}
+				dv, _ := json.Marshal(dflt)
 				line += " (default " + string(dv) + ")"
 			}
 			b.WriteString(line + " " + p.Description + "\n")
@@ -118,8 +153,8 @@ func ListDetail(data []byte, tool string) []byte {
 	}
 	var near []string
 	for _, t := range d.Tools {
-		if strings.Contains(t.Name, tool) || strings.Contains(tool, t.Name) {
-			near = append(near, t.Name)
+		if id := t.id(); strings.Contains(id, tool) || strings.Contains(tool, id) {
+			near = append(near, id)
 		}
 	}
 	return []byte("no tool named " + tool + "; close: " + strings.Join(near, ", ") + "\n")

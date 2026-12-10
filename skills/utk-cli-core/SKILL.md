@@ -246,7 +246,7 @@ a tool renamed on one side (e.g. `get_console_logs` → `console` in pipeline
 0.7) fails on every call with `Command Not Found`. Don't retry it and don't
 route around it: `utk status` for the pipeline version, `utk list --grep <word>`
 for the current name, then update whichever side is behind (rebuild `utk`, or
-`unity pipeline install --package-version <v>`).
+`unity pipeline install --version <v>`).
 
 ## `401 Unauthorized` / `UNREACHABLE` with two Editors open
 `COMMAND_FAILED: Pipeline server returned 401 Unauthorized … Missing or
@@ -261,7 +261,7 @@ GameB pipeline 0.7.0-exp.1 OUTDATED…   pid 85544  port 7800  UNREACHABLE
 - **Two rows on the same port** → the Editors are fighting over it; requests
   for one project reach the other and are refused. The row marked `OUTDATED`
   is the one that can't move to the next port: upgrade its pipeline
-  (`unity pipeline install --package-version <v>` in that project), focus that
+  (`unity pipeline install --version <v>` in that project), focus that
   Editor so it re-resolves, and it comes up on 7801. Or ask the user to close
   the Editor you don't need. Retrying the command changes nothing.
 - **One row, 401 right after a compile/domain reload** → the token was
