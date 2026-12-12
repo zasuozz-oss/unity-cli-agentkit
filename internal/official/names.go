@@ -303,8 +303,9 @@ func GroupedNames(args []string) bool { return groupedNames(args) }
 func Translate(args []string) []string { return translate(args) }
 
 // translate rewrites `command <old tool> …` for a grouped pipeline: the tool
-// becomes its two-word command and every --snake_case flag turns kebab-case
-// (no 1.0 parameter keeps an underscore). Anything else passes unchanged,
+// becomes its two-word command and every --snake_case or --camelCase flag turns
+// kebab-case (no 1.0 parameter keeps an underscore), or takes the name
+// renamedParams gives it. Anything else passes unchanged,
 // including a call already written with new names.
 func translate(args []string) []string {
 	if len(args) < 2 || args[0] != "command" || !groupedNames(args) {
@@ -323,7 +324,10 @@ func translate(args []string) []string {
 		a := rest[i]
 		if strings.HasPrefix(a, "--") {
 			name, val, hasVal := strings.Cut(a, "=")
-			a = strings.ReplaceAll(name, "_", "-")
+			a = kebab(name)
+			if n, ok := renamedParams[tool][a]; ok {
+				a = n
+			}
 			if hasVal {
 				a += "=" + val
 			}
@@ -336,6 +340,34 @@ func translate(args []string) []string {
 		}
 	}
 	return out
+}
+
+// renamedParams maps, per old tool name, a parameter the regrouping renamed
+// rather than only re-cased (kebab-cased old name -> the name 1.x lists).
+var renamedParams = map[string]map[string]string{
+	"set_autotick": {"--enable": "--enabled"},
+	"wait_for":     {"--timeout-s": "--timeout"},
+}
+
+// kebab turns an old --snake_case or --camelCase flag (0.8 named build's
+// outputPath and profileName that way) into the kebab-case every 1.x
+// parameter uses.
+func kebab(flag string) string {
+	var b strings.Builder
+	for i, r := range flag {
+		switch {
+		case r == '_':
+			b.WriteByte('-')
+		case r >= 'A' && r <= 'Z':
+			if i > 2 {
+				b.WriteByte('-')
+			}
+			b.WriteRune(r + 'a' - 'A')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // takesValue reports whether a flag is followed by its value. utk's own

@@ -162,6 +162,15 @@ func CaptureRetry(args []string, stderr io.Writer) ([]byte, int) {
 
 const noInstance = "No Pipeline instance found"
 
+// ConnectionLost reports CLI 1.3's answer for a call that reached an Editor in
+// the middle of a domain reload: "the Editor closed the connection without
+// answering". The CLI adds that the command may have run anyway (one that
+// itself started the reload), so it is not a reloadErrors entry: only a caller
+// whose command just reads may ask again.
+func ConnectionLost(raw []byte) bool {
+	return bytes.Contains(raw, []byte("closed the connection without answering"))
+}
+
 func capture(args []string) (stdout []byte, stderr string, code int) {
 	var o, e bytes.Buffer
 	code = execUnity(args, &o, &e)

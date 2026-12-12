@@ -27,8 +27,8 @@ loop ticking and wait on a state.** `com.unity.pipeline` 0.7+ ships both halves
 ```sh
 utk set_autotick --enable true             # full-rate ticks while unfocused; survives reloads this session
 utk editor play
-utk wait_for --condition '{"findType":"MyGame.GameController","member":"IsReady","op":"equals","value":true}' \
-  --tolerate_missing true --timeout_s 60
+utk wait_for --condition '{"find-type":"MyGame.GameController","member":"IsReady","op":"equals","value":true}' \
+  --tolerate_missing true --timeout_s 60   # pipeline 1.x: kebab keys inside the JSON (find-type; findType is refused)
 utk screenshot --output Temp/shots/game.png --max 1024
 ```
 
