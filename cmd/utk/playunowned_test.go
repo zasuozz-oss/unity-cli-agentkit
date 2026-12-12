@@ -122,3 +122,37 @@ func TestEditorPlayNeedsTheLock(t *testing.T) {
 		t.Fatalf("stop: code=%d %q", code, stderr.String())
 	}
 }
+
+// editor.playmode start answers before Play's domain reload: the wait rides out
+// failed reads and a reload in progress, and gives up at its deadline.
+func TestWaitPlayModeRidesOutTheReload(t *testing.T) {
+	type st struct {
+		mode      string
+		reloading bool
+		ok        bool
+	}
+	run := func(states []st, play bool, wait time.Duration) (bool, int) {
+		oldRead, oldWait := readPlayMode, playModeWait
+		defer func() { readPlayMode, playModeWait = oldRead, oldWait }()
+		calls := 0
+		readPlayMode = func(string) (string, bool, bool) {
+			s := states[len(states)-1]
+			if calls < len(states) {
+				s = states[calls]
+			}
+			calls++
+			return s.mode, s.reloading, s.ok
+		}
+		playModeWait = wait
+		return waitPlayMode(play, "/p"), calls
+	}
+	if ok, calls := run([]st{{"", false, false}, {"playing", true, true}, {"playing", false, true}}, true, 5*time.Second); !ok || calls != 3 {
+		t.Fatalf("play: ok=%v after %d reads, want true after 3", ok, calls)
+	}
+	if ok, _ := run([]st{{"playing", false, true}, {"stopped", false, true}}, false, 5*time.Second); !ok {
+		t.Fatal("stop: never saw stopped")
+	}
+	if ok, _ := run([]st{{"stopped", false, true}}, true, 500*time.Millisecond); ok {
+		t.Fatal("play: reported success while the Editor stayed stopped")
+	}
+}

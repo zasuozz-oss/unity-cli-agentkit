@@ -54,10 +54,17 @@ func pollRecompile(initial []byte, projectPath string, stderr io.Writer) ([]byte
 		raw, code := official.CaptureRetry(args, stderr)
 		env, err := official.Parse(raw)
 		if err != nil || !env.Success {
+			// Pipeline 1.1 drops every call that lands in the domain reload
+			// after a compile; recompile_status only reads, so asking again
+			// is safe.
+			if official.ConnectionLost(raw) {
+				continue
+			}
 			return raw, code
 		}
 		st, failed := recompileState(env.Payload(true))
-		if st == "triggered" || st == "compiling" {
+		// `reloading` (pipeline 1.1): compiled, the domain reload still ahead.
+		if st == "triggered" || st == "compiling" || st == "reloading" {
 			continue
 		}
 		// Anything else is as final as this is going to get: `idle` means the

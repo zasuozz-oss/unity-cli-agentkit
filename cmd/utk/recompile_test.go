@@ -154,3 +154,18 @@ func TestRun_RecompileRefusedIsAFailure(t *testing.T) {
 		}
 	}
 }
+
+// Pipeline 1.1 reports a finished compile as `reloading` while the domain
+// reload is still ahead, and every call landing in that reload fails with "the
+// Editor closed the connection without answering". The wait goes on through
+// both, so the next call after `utk editor refresh` does not land in the reload.
+func TestPollRecompileWaitsOutTheReload(t *testing.T) {
+	bin, _ := fakeUnity(t, `{"success":false,"data":null,"errors":[{"code":"EDITOR_CONNECTION_LOST","message":"Failed to execute command 'recompile_status': the Editor closed the connection without answering, as it does for an evalToken it doesn't accept"}],"warnings":[]}`, 0)
+	t.Setenv("UTK_UNITY_BIN", bin)
+	fakeUnityNext(t, `{"success":true,"data":{"result":"{\"status\":\"completed\",\"failed\":false,\"errors\":[]}"},"errors":[],"warnings":[]}`)
+	initial := []byte(`{"success":true,"data":{"result":"{\"status\":\"reloading\",\"failed\":false,\"errors\":[]}"},"errors":[],"warnings":[]}`)
+	raw, code := pollRecompile(initial, "", &bytes.Buffer{})
+	if code != 0 || !bytes.Contains(raw, []byte(`completed`)) {
+		t.Fatalf("code=%d raw=%s, want the completed report", code, raw)
+	}
+}

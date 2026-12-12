@@ -99,8 +99,8 @@ also reference `Unity.Pipeline.Attributes` (scripts outside an asmdef need no
 change), and the runtime server no longer ships in a non-development Player
 build unless you define `ENABLE_RUNTIME_PIPELINE`.
 
-`1.0.1` (the current `Latest`) and `0.8.0-exp.1` are both verified with CLI
-`1.0.0`. Pipeline `0.9.0` regrouped every tool under a two-word command
+`1.1.0` (the current `Latest`) is verified with CLI `1.3.0`; `1.0.1` and
+`0.8.0-exp.1` were verified with CLI `1.0.0`. Pipeline `0.9.0` regrouped every tool under a two-word command
 (`eval` → `script eval`, `open_scene` → `scene open`, `run_tests` → `test run`)
 and renamed every parameter to kebab-case (`--async_tests` → `--async-tests`);
 `1.0` dropped the old names, merged `eval_file` into `script eval --file`, and
@@ -112,6 +112,18 @@ keep working on every version, and new names (`utk scene open --path …`) pass
 through as typed. The lookup needs the project: from outside it, pass
 `--project-path`, or a `1.0` Editor answers renamed tools with "No command
 named". `utk list` shows the names the project's Editor actually serves.
+
+Pipeline `1.1` changes what a caller sees in four places. Two parameters were
+renamed outright, not only re-cased: `set_autotick --enable` is `--enabled` and
+`wait_for --timeout_s` is `--timeout` (`utk` translates both, and 0.8's
+camelCase `--outputPath`/`--profileName` too). JSON *inside* a parameter is not
+translated: `wait_for --condition` wants `find-type`, not `findType`. `test run`,
+`scene open`/`create` and `build run` refuse while a scene or prefab has unsaved
+changes (`--save true` saves first, which also writes other dirty assets).
+`editor.playmode start` and a finished compile answer before their domain reload,
+and every call landing in that reload fails with "the Editor closed the
+connection without answering"; `utk editor play|stop` and `utk editor refresh`
+wait it out, so the next call needs no retry.
 
 CLI `1.0.0` removed `unity list` (`unity command` with no name lists instead)
 and `unity pipeline list` (now `unity pipeline editors`); `unity pipeline

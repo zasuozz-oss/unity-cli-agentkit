@@ -39,6 +39,24 @@ func TestTranslateGroupedPipeline(t *testing.T) {
 	}
 }
 
+// Parameters renamed in the regrouping (not only re-cased) and 0.8's camelCase
+// names reach a grouped pipeline under the names it lists; the skills and the
+// users still write the old ones.
+func TestTranslateRenamedParameters(t *testing.T) {
+	p := fakeProject(t, "1.1.0")
+	for _, tc := range []struct{ in, want string }{
+		{"set_autotick --enable true", "editor set_auto_tick --enabled true"},
+		{"set_autotick --enable=false --interval_ms 0", "editor set_auto_tick --enabled=false --interval-ms 0"},
+		{"wait_for --timeout_s 60 --tolerate_missing true", "job wait --timeout 60 --tolerate-missing true"},
+		{"build --outputPath out/x --profileName Android --confirm true", "build run --output-path out/x --profile-name Android --confirm true"},
+	} {
+		got := translate(append(append([]string{"command"}, strings.Fields(tc.in)...), "--project-path", p))
+		if want := "command " + tc.want + " --project-path " + p; strings.Join(got, " ") != want {
+			t.Errorf("%s:\n got  %q\n want %q", tc.in, strings.Join(got, " "), want)
+		}
+	}
+}
+
 func TestTranslateLeavesOldPipelineAlone(t *testing.T) {
 	p := fakeProject(t, "0.8.0-exp.1")
 	in := []string{"command", "run_tests", "--async_tests", "true", "--project-path", p}

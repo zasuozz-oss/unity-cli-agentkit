@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/zasuo/unity-cli-agentkit/internal/official"
 )
 
 // The Editor in Play with nobody holding the Editor lock and no queue job running
@@ -27,6 +30,55 @@ var (
 func editorPlaying(cwd string) bool {
 	out, code := queueExec(cwd, 30*time.Second, nil, utkSelf(), "editor", "status")
 	return code == 0 && strings.Contains(out, `"playMode":"playing"`)
+}
+
+// playModeWait bounds how long `editor play|stop` waits for the mode it asked for.
+var playModeWait = 60 * time.Second
+
+// readPlayMode asks the Editor once for its play mode. ok is false when the call
+// failed (the Editor is mid-reload) or the answer carries no playMode.
+var readPlayMode = func(project string) (mode string, reloading, ok bool) {
+	args := []string{"command", "editor_status", "--json", "--no-banner"}
+	if project != "" {
+		args = append(args, "--project-path", project)
+	}
+	raw, code := official.Capture(args, io.Discard)
+	env, err := official.Parse(raw)
+	if code != 0 || err != nil || !env.Success {
+		return "", false, false
+	}
+	var s struct {
+		PlayMode               string `json:"playMode"`
+		DomainReloadInProgress bool   `json:"domainReloadInProgress"`
+	}
+	if json.Unmarshal(env.Payload(true), &s) != nil || s.PlayMode == "" {
+		return "", false, false
+	}
+	return s.PlayMode, s.DomainReloadInProgress, true
+}
+
+// waitPlayMode blocks until the Editor reports the mode `editor play|stop` asked
+// for, with no domain reload running. editor.playmode start answers in ~30 ms on
+// pipeline 1.1, before Play's domain reload; every call landing in that reload
+// (2-3 s measured) fails with "the Editor closed the connection without
+// answering", which a retry cannot tell from a command that did run. Waiting here
+// keeps the documented `utk editor play; utk <next>` safe. Returns false at the
+// deadline.
+func waitPlayMode(play bool, project string) bool {
+	want := "stopped"
+	if play {
+		want = "playing"
+	}
+	deadline := time.Now().Add(playModeWait)
+	for {
+		if mode, reloading, ok := readPlayMode(project); ok && !reloading && (mode == want || play && mode == "paused") {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
 }
 
 // playOwned: a live lock holder or a running queue job owns whatever Play there is.

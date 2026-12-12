@@ -315,6 +315,12 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	if cmd == "build" && buildWait && code == 0 {
 		raw, code = pollBuild(raw, findFlag(unityArgs, "--project-path"), stderr)
 	}
+	if cmd == "editor" && len(rest) > 0 && (rest[0] == "play" || rest[0] == "stop") && code == 0 &&
+		!waitPlayMode(rest[0] == "play", findFlag(unityArgs, "--project-path")) {
+		fmt.Fprintf(stderr, "utk: the Editor did not report %s within %s (compile errors block Play: utk console --type error)\n",
+			map[bool]string{true: "Play", false: "Edit mode"}[rest[0] == "play"], playModeWait)
+		code = 1
+	}
 
 	// UTK_RAW_REPORT=1 hands back the waited-for envelope untouched: the queue
 	// coordinator splits a merged test report by FullName and needs every field
@@ -419,11 +425,6 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	// exit 0. The payload printed above says why; this makes the exit code agree.
 	if code == 0 && filter.PayloadFailed(payload) {
 		code = 1
-	}
-	if cmd == "clear_console" && code == 0 {
-		fmt.Fprintln(stderr, "utk: WARNING: com.unity.pipeline <= 0.4.0-exp.1 stops capturing logs after a clear (fixed in 0.5.0).")
-		fmt.Fprintln(stderr, "  `utk console` will report 0 entries — including real errors — until the next")
-		fmt.Fprintln(stderr, "  domain reload. Run `utk editor refresh` (or play/stop) before trusting it.")
 	}
 	// No savings line for `utk list <tool>`: the baseline would be the full
 	// 140-tool listing, which is not what was asked for, so the number claims a
