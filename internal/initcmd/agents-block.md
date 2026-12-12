@@ -143,6 +143,7 @@ the whole class in one call. The user often writes in Vietnamese:
 | layer, sorting, "nằm dưới", "bị che", "bị đè", "đè lên", FX/pieces over a popup, tooltip/toast under the board, taps through a popup | `unity-layer-audit` (+ `unity-runtime-ui-rules`) | `scripts/layer_audit.cs` with the popup/overlay showing |
 | "méo", "bẹp", "giãn", "bị kéo", "bị scale", stretched icon/button/chip, fill/progress/loading bar ends warped | `unity-ui-sprite-distortion` | `scripts/sprite_distortion_audit.cs`, whole project |
 | buttons/texts inside a popup: size, spacing, text spilling, ✕ at the edge | `unity-popup-layout` | `scripts/popup_layout_check.cs` |
+| an item/icon "lệch", "nhô ra", "tràn ô" in its slot, plate, cell or card, "to nhỏ khác nhau" between two views, a placement that came back after a fix | `unity-ui-alignment` | `scripts/ui_alignment_audit.cs` in Play, every state touched |
 | "không căn giữa", "lệch", text off-centre on a button/label, "scale sai", "to quá / nhỏ quá", "tràn", "bị cắt" | `unity-ui-build` | `scripts/ui_audit.cs`, each aspect of the sweep |
 | overlap only on tall/narrow phones (9:20+) | `unity-ui-narrow-aspect-fit` / `unity-ugui-aspect-overlap` | the aspect sweep |
 

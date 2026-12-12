@@ -32,8 +32,11 @@ Use for portrait mobile games. `sizeDelta.x` must be 0 on stretch-anchored eleme
 Use for multi-orientation or tablet-first layouts.
 
 > Replace `[PROJECT_REF_WIDTH]`, `[PROJECT_REF_HEIGHT]` with the actual project
-> values before using this skill. Match stays `1` unless the project already
-> sets something else — then keep the project's value, don't "fix" it to 1.
+> values before using this skill. Match stays `1` unless the project's own docs
+> (technical preferences, an ADR) name another value with a reason. A different
+> value found only in code or a scene, with no such record, is a finding: report
+> it and ask the user. It is not a "project value" to keep: a build script's
+> `match = 0` left unquestioned this way shrank a portrait game 25% on iPad.
 
 ### Match: default 1
 
