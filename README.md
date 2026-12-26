@@ -21,7 +21,7 @@ Install these **before** `utk init`, in this order.
 | # | Requirement | Verify with |
 |---|---|---|
 | 1 | **Unity Hub** ≥ 3.19.5 | — |
-| 2 | **Unity Editor** 6.0 or later | `unity editors list` |
+| 2 | **Unity Editor** 6.0 or later | `unity editors` |
 | 3 | **Official Unity CLI** ≥ `1.0.0` on `PATH` | `unity --version` → `1.0.0` |
 | 4 | **`com.unity.pipeline`** ≥ `0.6.0-exp.1` in the project | `utk status` |
 | 5 | **Go ≥ 1.26** — only to build `utk` from source | `go version` |
