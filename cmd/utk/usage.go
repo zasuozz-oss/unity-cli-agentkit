@@ -15,7 +15,7 @@ import (
 const usage = `utk — token filter for the official Unity CLI.
 
 Every verb shells out to ` + "`unity`" + ` and compresses its output; exit codes and
-stderr are preserved. Run ` + "`utk list`" + ` for the ~150 official tools.
+stderr are preserved. Run ` + "`utk list`" + ` for the 150+ official tools.
 
   utk console [--type all|log|warning|error] [--limit N]
                           Editor console; compile errors grouped by root cause

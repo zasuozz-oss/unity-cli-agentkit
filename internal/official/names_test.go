@@ -113,3 +113,28 @@ func TestWrapBare(t *testing.T) {
 		t.Fatalf("listing payload: %s", env.Payload(false))
 	}
 }
+
+// 0.9 turned the eval/run_script budgets from milliseconds into seconds. The
+// CLI's own --timeout (before `--`) always counted seconds and stays as is.
+func TestTranslateTimeoutUnits(t *testing.T) {
+	p, old := fakeProject(t, "0.9.0-exp.1"), fakeProject(t, "0.8.0-exp.1")
+	for _, tc := range []struct{ in, want string }{
+		{"eval X --timeout 70 -- --timeout 60000", "script eval X --timeout 70 -- --timeout 60"},
+		{"eval_file --file a.cs --timeout 12 -- --timeout=2500", "script eval --file a.cs --timeout 12 -- --timeout=2.5"},
+		{"run_script --file a.cs --timeout_ms 300000", "script run --file a.cs --timeout 300"},
+		{"run_script --file a.cs --timeout_ms=1500", "script run --file a.cs --timeout=1.5"},
+		{"run_script --file a.cs --timeout 300", "script run --file a.cs --timeout 300"},
+		{"run_script --file a.cs --timeout_ms soon", "script run --file a.cs --timeout soon"},
+		{"run_tests --timeout 300", "test run --timeout 300"},
+	} {
+		in := append([]string{"command"}, strings.Fields(tc.in)...)
+		t.Setenv("UNITY_PROJECT_PATH", p)
+		if got := strings.Join(translate(in), " "); got != "command "+tc.want {
+			t.Errorf("%s:\n got  %q\n want %q", tc.in, got, "command "+tc.want)
+		}
+		t.Setenv("UNITY_PROJECT_PATH", old)
+		if got := strings.Join(translate(in), " "); got != "command "+tc.in {
+			t.Errorf("0.8 rewritten: %q", got)
+		}
+	}
+}

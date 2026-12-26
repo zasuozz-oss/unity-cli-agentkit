@@ -320,11 +320,22 @@ func translate(args []string) []string {
 		cmd, rest = screenshotArgs(rest, projectOf(args))
 	}
 	out := append([]string{"command"}, strings.Fields(cmd)...)
+	toTool := false // past the `--` that ends the CLI's own flags
 	for i := 0; i < len(rest); i++ {
-		a := rest[i]
+		a, ms := rest[i], false
+		if a == "--" {
+			toTool = true
+			out = append(out, a)
+			continue
+		}
 		if strings.HasPrefix(a, "--") {
 			name, val, hasVal := strings.Cut(a, "=")
 			a = kebab(name)
+			ms = tool == "run_script" && a == "--timeout-ms" ||
+				toTool && a == "--timeout" && (tool == "eval" || tool == "eval_file")
+			if ms {
+				val = msToSeconds(val)
+			}
 			if n, ok := renamedParams[tool][a]; ok {
 				a = n
 			}
@@ -336,10 +347,24 @@ func translate(args []string) []string {
 		// A flag's value passes verbatim even when it starts with --.
 		if strings.HasPrefix(rest[i], "--") && !strings.Contains(rest[i], "=") && i+1 < len(rest) && takesValue(rest[i]) {
 			i++
-			out = append(out, rest[i])
+			val := rest[i]
+			if ms {
+				val = msToSeconds(val)
+			}
+			out = append(out, val)
 		}
 	}
 	return out
+}
+
+// msToSeconds converts a budget written for a pre-0.9 tool, which counted
+// milliseconds. Anything that is not a number is left for the tool to refuse.
+func msToSeconds(v string) string {
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return v
+	}
+	return strconv.FormatFloat(float64(n)/1000, 'f', -1, 64)
 }
 
 // renamedParams maps, per old tool name, a parameter the regrouping renamed
@@ -347,6 +372,7 @@ func translate(args []string) []string {
 var renamedParams = map[string]map[string]string{
 	"set_autotick": {"--enable": "--enabled"},
 	"wait_for":     {"--timeout-s": "--timeout"},
+	"run_script":   {"--timeout-ms": "--timeout"},
 }
 
 // kebab turns an old --snake_case or --camelCase flag (0.8 named build's

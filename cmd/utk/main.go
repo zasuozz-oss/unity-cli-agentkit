@@ -467,7 +467,8 @@ func renderEnvelopeErrors(env *official.Envelope, code int, stderr io.Writer) in
 
 // execTimeoutArgs routes one budget (ms) to both sides of the call: the CLI
 // transport (seconds, before `--`, with 10s headroom so the tool's own
-// timeout error wins the race) and the eval tool itself (ms, after `--`).
+// timeout error wins the race) and the eval tool itself (ms, after `--`;
+// official.Translate turns it into the seconds a 0.9+ pipeline counts).
 func execTimeoutArgs(ms int) []string {
 	return []string{"--timeout", strconv.Itoa(ms/1000 + 10), "--", "--timeout", strconv.Itoa(ms)}
 }
