@@ -52,7 +52,7 @@ After the fix, run **the same repro** again and show that it now passes. A logic
 ## Best Practices
 - ✅ **Always** run memory/lesson search with the subsystem keywords (e.g. "social login popup", "notification badge") before proposing a fix.
 - ✅ When a prior fix exists, state explicitly what the OLD fix protected against, and verify the new fix preserves it.
-- ✅ Assess blast radius (callers/dependents) before editing shared methods — use the project's code index (e.g. `codegraph impact`).
+- ✅ Assess blast radius (callers/dependents) before editing shared methods — use the project's code graph (the lookup command your instructions name, else `graphify callers <Name>`), then grep the name: a graph can miss calls.
 - ✅ After fixing, re-run the ORIGINAL bug's repro (it must now pass) plus the previous regression's STR.
 - ✅ Save the root cause as a lesson when the bug class is reusable (timing race, recycled state, error-route collapse).
 - ❌ **NEVER** write a fix before the bug has failed in front of you (failing test or Editor repro), and never call a fix done without re-running that repro.

@@ -68,9 +68,12 @@ Hard rules (full details live in the skills listed below):
   sessions: tools ran for 2.7h, the model spent 23h between tool calls (~22s
   each), and a quarter of all tool turns were lone `grep`/`sed`/`cat`/Read
   calls in runs of 4–30. So: "where is X / who calls X / how does X work" →
-  `codegraph_explore` first when the project has a `.codegraph/` (it returns
-  the source AND the callers AND the prefabs/scenes that reference the script
-  in one call); several greps → ONE Bash; more than 3 files to survey → one
+  the code graph first: the lookup command your instructions or a hook name for
+  this project; none named and `graphify` is installed → `graphify update .`
+  once, then `graphify def|callers|callees|outline <Name or file>`. Before you
+  change, rename or delete a shared method also grep its name (the graph can
+  miss calls), and grep the script's `.meta` GUID for the prefabs/scenes that
+  use it; no graph → grep; several greps → ONE Bash; more than 3 files to survey → one
   `Explore` subagent, not 10 turns; never re-Read a file you just edited
   (Edit fails loudly when it misses); 3+ edits to one file → one Write or one
   patch.
