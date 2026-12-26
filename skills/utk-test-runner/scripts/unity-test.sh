@@ -129,7 +129,7 @@ def project(f):
     return "Assembly-CSharp-Editor" if "/Editor/" in f else "Assembly-CSharp"
 add = {}
 for f in sys.stdin.read().split("\n"):
-    if not f or f in listed or "/Editor Default Resources/" in f: continue
+    if not f or not os.path.exists(f) or f in listed or "/Editor Default Resources/" in f: continue
     p = project(f)
     if p and os.path.exists(p + ".csproj"): add.setdefault(p, []).append(f)
     else: print("NOT-IN-CSPROJ", f)
