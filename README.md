@@ -99,7 +99,7 @@ also reference `Unity.Pipeline.Attributes` (scripts outside an asmdef need no
 change), and the runtime server no longer ships in a non-development Player
 build unless you define `ENABLE_RUNTIME_PIPELINE`.
 
-`1.1.0` is verified with CLI `1.3.0`; `1.0.1` and
+`1.2.0` is verified with CLI `1.4.0`, `1.1.0` with CLI `1.3.0`; `1.0.1` and
 `0.8.0-exp.1` were verified with CLI `1.0.0`. Pipeline `0.9.0` regrouped every tool under a two-word command
 (`eval` → `script eval`, `open_scene` → `scene open`, `run_tests` → `test run`)
 and renamed every parameter to kebab-case (`--async_tests` → `--async-tests`);
@@ -124,6 +124,12 @@ changes (`--save true` saves first, which also writes other dirty assets).
 and every call landing in that reload fails with "the Editor closed the
 connection without answering"; `utk editor play|stop` and `utk editor refresh`
 wait it out, so the next call needs no retry.
+
+Pipeline `1.2` no longer migrates 0.x settings: take a 0.x project through 1.0.x
+or 1.1.x first. It also stops pulling in `com.unity.test-framework`, so
+`utk run_tests` needs that package in the project's own manifest. From CLI `1.4`
+`unity pipeline install` also puts Unity's `unity-pipeline` skill, which calls
+`unity command` directly, into the project; `--no-skill` leaves it out.
 
 CLI `1.0.0` removed `unity list` (`unity command` with no name lists instead)
 and `unity pipeline list` (now `unity pipeline editors`); `unity pipeline
