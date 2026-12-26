@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SessionStart hook of the unity-cli-agentkit plugin: hands Claude the kit's
-# guidance (the same block `utk init` writes into AGENTS.md for Codex), but only
+# intro and hard rules (from the block `utk init` writes into AGENTS.md for Codex), but only
 # inside a Unity project, so other projects pay nothing beyond the skill list.
 set -u
 dir="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -9,7 +9,14 @@ dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 # CLAUDE.md; re-running `utk init` clears it, until then don't say it twice.
 grep -qs 'BEGIN unity-cli-agentkit' "$dir/CLAUDE.md" && exit 0
 root="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
-body=$(cat "$root/internal/initcmd/agents-block.md") || exit 0
+block="$root/internal/initcmd/agents-block.md"
+# Claude Code cuts a hook's context at 10,000 characters: only the part up to
+# the hard rules goes inline, the rest is named by path.
+rules=$(sed '/^Common tasks:/,$d' "$block" 2>/dev/null)
+[ -n "$rules" ] || exit 0
+body="Command list, the skill to load per UI bug and the Button wiring rule: read $block from \"Common tasks\" on before UI work or an unfamiliar command.
+
+$rules"
 # Without com.unity.pipeline no utk command reaches the Editor. The agent can
 # install it itself; `utk init` would also write the Codex files, so name the
 # official command directly.
