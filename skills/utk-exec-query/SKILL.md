@@ -163,13 +163,14 @@ script builds twice. Import-heavy snippets (hundreds of reimports) have also
 died at 30000ms regardless of `--timeout`: batch them (~50 assets per call,
 inside `AssetDatabase.StartAssetEditing`/`StopAssetEditing`) or use
 `run_script --timeout_ms`. utk routes the one value to both the CLI transport
-and the eval tool, so never pass a raw `unity command eval --timeout` yourself:
-the CLI keeps that flag (in seconds) and the tool falls back to its enforced
-5000ms default.
+and the eval tool, in the unit the project's pipeline counts, so never call
+`unity command eval` yourself.
 
 `run_script` is an official tool, not a utk verb, and has its own budget:
-`--timeout_ms` (default 30000). A batch job over hundreds of assets needs
-`--timeout_ms 300000`; `--timeout` does not apply to it.
+`--timeout_ms` in **milliseconds** (default 30000 before pipeline 0.9, 60000
+from it on). A batch job over hundreds of assets needs `--timeout_ms 300000`.
+Pipeline 0.9+ lists the parameter as `--timeout` in **seconds**; `utk`
+translates `--timeout_ms` for it, so that spelling works on every version.
 
 ### Fire-and-forget async stalls, and lies about it
 

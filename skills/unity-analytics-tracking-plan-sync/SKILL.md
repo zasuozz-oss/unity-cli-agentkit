@@ -83,6 +83,12 @@ browser vs the user's view window, load/save/run scripts, dump and guarded-write
 templates, merged cells, hyperlink shifts — live in the global
 **`google-sheet-apps-script`** skill. Load it before touching the sheet.
 
+**That skill is not part of this kit and may not be installed (chưa cài).** If
+it is not in your skill list, say so and stop before any sheet step; phases 1
+and 4 (code side) still work. The two templates were in this kit until commit
+`bfae4d6`: `git show bfae4d6^:skills/unity-analytics-tracking-plan-sync/scripts/dump_sheet.gs`
+(same path for `guarded_write.gs`), run in the kit's repo.
+
 ## Sheet-editing gotchas
 
 - **Try a formatting experiment on ONE event first** (borders, merges, fills),

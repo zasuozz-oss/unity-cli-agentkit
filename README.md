@@ -3,7 +3,7 @@
 `utk` is a **token filter** for the official [Unity CLI](https://unity.com/blog/meet-the-unity-cli),
 optimized for AI agents. The official `unity` binary is the transport; `utk`
 maps its own verbs onto it, strips the JSON envelope, and compresses the
-payload — console entries deduped, stacktraces trimmed, the ~150-tool listing
+payload — console entries deduped, stacktraces trimmed, the 150+-tool listing
 folded to one line per tool. The bundled **skills** and guidance reach Claude
 Code through the `unity-cli-agentkit` **plugin** (installed once per user);
 `utk init` installs the pipeline package per Unity project and copies the skills
@@ -99,7 +99,7 @@ also reference `Unity.Pipeline.Attributes` (scripts outside an asmdef need no
 change), and the runtime server no longer ships in a non-development Player
 build unless you define `ENABLE_RUNTIME_PIPELINE`.
 
-`1.1.0` (the current `Latest`) is verified with CLI `1.3.0`; `1.0.1` and
+`1.1.0` is verified with CLI `1.3.0`; `1.0.1` and
 `0.8.0-exp.1` were verified with CLI `1.0.0`. Pipeline `0.9.0` regrouped every tool under a two-word command
 (`eval` → `script eval`, `open_scene` → `scene open`, `run_tests` → `test run`)
 and renamed every parameter to kebab-case (`--async_tests` → `--async-tests`);
@@ -274,13 +274,14 @@ The repo is its own plugin marketplace. In Claude Code:
 | Restart an Editor that has slowed down over the day | `utk editor restart` — `utk editor status` says when; refuses while playing or with unsaved scenes (`--force` for a hung one) |
 | Destroy the fonts Unity leaks at every domain reload | `utk editor gc` — the queue runs it each cycle |
 | Run a whole C# file (`using`, namespaces, several types) | `utk run_script --file <f.cs> [--entry Type.Method] [--args '[…]']` — compiles in memory, no domain reload; `--dry_run true` compiles only |
-| Any other official tool | `utk <tool> [--k v]` (any of the ~150) |
+| Any other official tool | `utk <tool> [--k v]` (any of the 150+) |
 | Get raw, unfiltered output | add `--raw` to any command |
 
 **Go through `utk`, not `unity` directly** — a raw `unity` call returns the full
 JSON envelope with no dedup or trimming. `utk` verbs (`console`, `exec`, `list`,
 `test`, `status`, `import`, `reserialize`, `editor`, `init`) shadow same-named
-official tools; reach a shadowed one with `unity command <tool>`.
+official tools; reach a shadowed one with `unity command <tool>`
+(pipeline 1.x: its two-word name, `unity command console get`).
 
 Everything except `utk test` (a passthrough to the official runner) and `--raw`
 goes through the filter, and `utk` prints the bytes/tokens saved to **stderr**
@@ -335,7 +336,7 @@ A few tips:
   reports failure while the Editor keeps running it.
 - `utk exec --timeout <ms>` (default 60000) is the snippet's whole budget: utk
   routes it to both the CLI transport (seconds) and the eval tool itself
-  (milliseconds, after `--`). com.unity.pipeline 0.5.0 started enforcing the
+  (after `--`; milliseconds before pipeline 0.9, seconds from it on). com.unity.pipeline 0.5.0 started enforcing the
   tool's own 5000ms default, which the CLI's `--timeout` alone cannot raise.
 - `open_scene`/`create_scene` **replace every open scene** unless you pass
   `--additive true`. There is no undo.
@@ -402,7 +403,7 @@ skills above/below before adding its own rules):
 | `unity-parallel-branch` | Heavy/parallel Unity task: ASK the user to split onto a git branch + worktree (not a hand-copied folder); setup, merge under the editor lock, re-run build scripts on scene conflicts, cleanup |
 | `unity-popup-layout` | Carrying the game's own popup layout into Unity (no imposed layout): positions relative to the panel, 48 dp targets / 8 dp gaps, text fit; `scripts/popup_layout_check.cs` flags small targets, overflow, off-panel, overlaps |
 | `unity-layer-audit` | Draw-order/input audit: nothing draws or taps through a popup — one sorting ladder, `scripts/layer_audit.cs` flags ABOVE POPUP / COVERS OVERLAY (tooltips, toasts) / TIE / INPUT LEAK |
-| `unity-analytics-tracking-plan-sync` | Syncing a Google Sheet tracking plan with analytics code: per-event audit (fired, params, types, double-fire), guarded Apps Script writes, Notes conventions; `scripts/dump_sheet.gs` + `scripts/guarded_write.gs` |
+| `unity-analytics-tracking-plan-sync` | Syncing a Google Sheet tracking plan with analytics code: per-event audit (fired, params, types, double-fire), guarded Apps Script writes, Notes conventions; the sheet steps need the separate `google-sheet-apps-script` skill (not in this kit) |
 | `unity-live-api-probe` | The real server response when API docs have no schema or may be stale: GET the live endpoint with the Editor's logged-in token (never printed), diff fields against the data class, test on an account with data; `scripts/api_probe.cs` |
 | `unity-feature-docs` | Specs, backend API proposals and in-game flow diagrams for an existing game: evidence from code + live API, verified / unknown / new split, decision propagation across docs, provenance |
 | `unity-ripped-project-repair` | Opening a project recovered with AssetRipper or similar: backup first, missing packages, YAML parse fixes, UI shader remap |

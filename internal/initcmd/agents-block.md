@@ -11,7 +11,7 @@ Run all Unity operations through `utk`, never call `unity` directly — `utk`
 strips the JSON envelope and compresses output (console dedup, list
 one-liner); calling `unity` raw wastes tokens. Exception: a tool shadowed by a
 utk verb (`console`, `list`, `test`, `status`) can be reached via
-`unity command <tool>` if ever needed.
+`unity command <tool>` if ever needed (pipeline 1.x: `unity command console get`).
 
 Run `utk` commands **directly in your own context** — do NOT spawn a subagent
 just to run `utk`. A subagent starts cold and re-derives project context
@@ -110,7 +110,7 @@ Common tasks:
 - Import an external file (image/texture/audio/model) into `Assets/` → `utk import <file> [dest]` — copies + imports in one call and returns the GUID. NEVER push file bytes as base64 through `utk exec`; get the file on disk first (download/decode outside Unity), then import by path. Tune importer settings afterwards with `utk set_import_settings`
 - Validate an asset edited as text (.prefab/.unity/.asset) → `utk editor refresh`, then `utk console --type error`. `utk reserialize <path>` only for a file the editor has already imported — on an unimported one it overwrites your edit with the stale in-memory copy
 - Check the editor connection → `utk status`
-- Any other official tool not covered above → `utk <tool> [--k v]` (any of the ~150 official Unity CLI tools)
+- Any other official tool not covered above → `utk <tool> [--k v]` (any official Unity CLI tool)
 - Full, unfiltered output for any command → add `--raw`
 
 For deeper, task-specific guidance, see these skills:

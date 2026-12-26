@@ -18,12 +18,12 @@ wastes tokens on the envelope, undeduped console entries, and full tool schemas.
   never PowerShell — PowerShell 5.1 strips embedded double quotes from native
   command arguments and silently breaks `utk exec '<csharp>'`.
 - Run `utk list` **once** per session to discover tools; it is compacted to one
-  line per tool (~150 tools). Don't re-list. Need a tool's parameters?
+  line per tool (150+ tools). Don't re-list. Need a tool's parameters?
   `utk list <tool>` (`utk <tool> --help` prints the same schema). Looking for
   one by name? `utk list --grep <pattern>` — the ~7.5KB listing is never
   produced. Guessed verbs that do not exist: `utk refresh` is `utk editor
   refresh`; clearing the console is `utk clear_console`.
-- Any of the ~150 official tools runs as `utk <tool> [--k v]` — output is
+- Any official tool runs as `utk <tool> [--k v]` — output is
   envelope-stripped and compacted like every other verb.
 - Read console errors with `utk console --type error` (see utk-console-triage).
 - For runtime/asset queries, return a **summary**, not whole arrays (see
@@ -58,7 +58,8 @@ wastes tokens on the envelope, undeduped console entries, and full tool schemas.
 - **`--timeout` units differ per verb.** `exec` takes **milliseconds**
   (default 60000; under 1000 is refused as a likely seconds value).
   `run_tests --timeout` takes **seconds** (default 300). `run_script` uses
-  `--timeout_ms`, `wait_for` uses `--timeout_s`. A game's own `Tools/*.cs`
+  `--timeout_ms`, `wait_for` uses `--timeout_s` (`utk` translates both for
+  pipeline 0.9+, whose own name is `--timeout`, in seconds). A game's own `Tools/*.cs`
   header saying `--timeout 120` means seconds — pass 120000 to `exec`.
 - **No `timeout` on macOS** — the command does not exist by default (exit
   127, the wrapped command never runs). Use `utk --max-time <seconds> <verb> …`:
@@ -103,7 +104,9 @@ wastes tokens on the envelope, undeduped console entries, and full tool schemas.
   sending the request", "Cannot connect to Unity Editor Pipeline server") is
   retried by `utk` for up to 30s. One that still escapes is not a reload any
   more: the Editor is wedged or gone — see the hang sections below. Edited a .prefab/.unity/.asset as text? Run
-  `utk reserialize <paths…>` afterward or Unity may silently corrupt it.
+  `utk editor refresh`, then `utk console --type error`. Never `utk reserialize`
+  straight after a text edit: it writes the Editor's stale copy back over it
+  (utk-asset-edit).
 - Asset renames, field tweaks, and GUID swaps are often faster as direct
   YAML/file edits than through the editor — see utk-asset-edit for the
   decision table and recipes.
@@ -125,6 +128,8 @@ wastes tokens on the envelope, undeduped console entries, and full tool schemas.
 and `init` are utk verbs — they win over official tools with the same name.
 The official CLI does have its own `console` and `search` tools; reach a
 shadowed one with `unity command <tool>` (the one sanctioned direct call).
+`utk` does not translate that call: pipeline 1.x wants the two-word name, e.g.
+`unity command console get`, `unity command editor search`.
 
 ## Editor must run with `-automated`
 Without it any modal dialog blocks the pipeline server's single request loop,
@@ -220,13 +225,14 @@ like any official tool. After adding one, `utk editor refresh` (it waits for
 the compile), then `utk list --grep <name>` to confirm it registered.
 
 ## Multiple agents on one editor
-There is no lease/lock — the Editor serializes every command on its main
-thread, so keep **one** Unity-touching agent active at a time and batch work
+The Editor itself has no lease — it serializes every command on its main
+thread. Exclusive access comes from the kit's lock and queue ("Editor lock &
+jobs" below), and only for agents that use them. Keep **one** Unity-touching agent active at a time and batch work
 into single `utk exec` snippets instead of fanning out. Keep the Unity window
 focused; a backgrounded editor is throttled by the OS (`utk set_autotick` on
 pipeline 0.7+ — see utk-playmode-driving).
 
-The lock gap also covers **files**: two agents writing the same level/asset
+Neither covers **files**: two agents writing the same level/asset
 files overwrite each other with no error at all. Split ownership up front
 (separate ID ranges or folders per agent), and have the validator check for
 duplicate IDs. Errors in the console that your change could not have caused
